@@ -38,7 +38,7 @@ After cloning this repo:
 
 ## References
 - Dataset for the project:[link](https://figshare.com/articles/dataset/Metadata_GPS_follow-up_Mondulkiri_Cambodia_2018-2019/19538020/1)
-- Research papers using the dataset: (link)[https://pmc.ncbi.nlm.nih.gov/articles/PMC9106150/]
+- Research papers using the dataset: [link](https://pmc.ncbi.nlm.nih.gov/articles/PMC9106150/)
 
 ## Further Read:
 - Some guidance on the dataset:
