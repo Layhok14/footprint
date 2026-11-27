@@ -30,11 +30,25 @@ After cloning this repo:
 ## Important Guides
 - If possible, use `uv` as package manager. It makes life much easier.
  Use one notebook == one objective.
- **For gps_2018.csv, I have pushed only a smaple of it. You need to compress the data to the local machine yourself since it is too big to send to github.**
+ **The full datasets are shared via cloud storage (see Datasets setup below), not committed to GitHub.**
 - If your use your global environment, and have problem, solve it yourself. **Don't change dependencies version in [pyproject.toml](./pyproject.toml). It is your problem, don't solve it make others suffer from that problem that should never exist in the first place.** You know that's why I document and write this for you in the first place.
 - Use the [TASKS.md](TASKS.md) to look at task that is open for help and urgent, not limited to any member.
 - Hidden files or confidential please put in `.gitignore`.
 - Pass all references to the references section.
+
+## Datasets setup (one-time)
+The full datasets are too large for GitHub and are shared via cloud storage.
+1. Create the `datasets/` folder (if it does not exist):
+   ```bash
+   mkdir datasets
+   ```
+2. Download the dataset zip from:
+   https://cadtedu-my.sharepoint.com/:f:/g/personal/layhok_leng_student_cadt_edu_kh/IgBHhhzjpMe-S55oqXV6-EG1Aefc9EBQSCIcFq4OhGsyh3M?e=SBrHaa
+3. Unzip the contents into `datasets/`:
+   ```bash
+   unzip <downloaded-file>.zip -d datasets
+   ```
+   After extraction, `datasets/` should contain the CSV files and the `appendix/` folder.
 
 ## References
 - Dataset for the project:[link](https://figshare.com/articles/dataset/Metadata_GPS_follow-up_Mondulkiri_Cambodia_2018-2019/19538020/1)
