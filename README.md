@@ -27,6 +27,29 @@ After cloning this repo:
     ```bash
     uv run jupyter lab
     ```
+## Dashboard (Streamlit)
+The project dashboard is a multipage Streamlit app in [`dashboard/`](./dashboard).
+It needs the datasets (see [Datasets setup](#datasets-setup-one-time) below).
+
+1. Sync dependencies (adds Streamlit to the environment):
+    ```bash
+    uv sync
+    ```
+2. Run the app from the repository root:
+    ```bash
+    uv run streamlit run dashboard/app.py
+    ```
+3. Open the URL Streamlit prints (usually http://localhost:8501).
+
+Pages:
+- **Home** — project context and dataset inventory.
+- **Objective 1** — day/night mobility.
+- **Objective 2** — land use and spatial distribution.
+- **Objective 3** — participant profiles.
+- **Objective 4** — data quality and completeness.
+
+If `datasets/` is missing or incomplete, the app shows the setup instructions instead of failing.
+
 ## Important Guides
 - If possible, use `uv` as package manager. It makes life much easier.
  Use one notebook == one objective.
