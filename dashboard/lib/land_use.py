@@ -157,30 +157,22 @@ def map_cells(periods: tuple[str, ...], day_night: tuple[str, ...], focus: str, 
     """
     min_participants = max(int(min_participants), MIN_PARTICIPANTS)
     selected = select(periods, day_night)
-    eligible = selected.loc[selected["map_eligible"]]
-    if focus != ALL_LAND_USES:
-        eligible = eligible.loc[eligible["land_use"] == focus]
-    stats = {"eligible_records": len(eligible), "excluded_coordinates": int((~selected["map_eligible"]).sum())}
+    all_eligible = selected.loc[selected["map_eligible"]]
+    focused = focus != ALL_LAND_USES
+    eligible = all_eligible.loc[all_eligible["land_use"] == focus] if focused else all_eligible
+    stats: dict[str, int | float] = {"eligible_records": len(eligible), "excluded_coordinates": int((~selected["map_eligible"]).sum())}
     if eligible.empty:
         return pd.DataFrame(), stats | {"cells": 0, "hidden_cells": 0, "hidden_hours": 0.0, "shown_hours": 0.0}
 
     keys = ["lon_bin", "lat_bin"]
     cells = eligible.groupby(keys).agg(
         hours=("Duration_h", "sum"),
+        km=("Length_km", "sum"),
         records=("Duration_h", "size"),
         participants=("participant", "nunique"),
     )
-    by_land_use = eligible.pivot_table(index=keys, columns="land_use", values="Duration_h",
-                                       aggfunc="sum", observed=True, fill_value=0)
-    by_land_use.columns = by_land_use.columns.astype(str)
-    shares = by_land_use.div(by_land_use.sum(axis=1).replace(0, np.nan), axis=0).fillna(0)
-    cells["land_use"] = by_land_use.idxmax(axis=1)
-    cells["dominant_pct"] = shares.max(axis=1) * 100
-    cells["breakdown"] = [
-        " · ".join(f"{label} {share:.0%}" for label, share in row.sort_values(ascending=False).items() if share >= 0.005)
-        for _, row in shares.iterrows()
-    ]
-
+    # Apply the privacy floor to contributors to the selected category. Keep
+    # all categories in the denominator so focusing does not force a 100% share.
     visible = cells["participants"] >= min_participants
     stats |= {
         "cells": int(visible.sum()),
@@ -188,22 +180,28 @@ def map_cells(periods: tuple[str, ...], day_night: tuple[str, ...], focus: str, 
         "hidden_hours": float(cells.loc[~visible, "hours"].sum()),
         "shown_hours": float(cells.loc[visible, "hours"].sum()),
     }
-    cells = cells.loc[visible].reset_index()
+    cells = cells.loc[visible].copy()
     if cells.empty:
         return cells, stats
 
+    by_land_use = all_eligible.pivot_table(
+        index=keys, columns="land_use", values="Duration_h",
+        aggfunc="sum", observed=True, fill_value=0,
+    ).loc[cells.index]
+    by_land_use.columns = by_land_use.columns.astype(str)
+    cells["all_hours"] = by_land_use.sum(axis=1)
+    shares = by_land_use.div(cells["all_hours"].replace(0, np.nan), axis=0)
+    cells["land_use"] = focus if focused else by_land_use.idxmax(axis=1)
+    cells["share_pct"] = 100 * (shares[focus] if focused else shares.max(axis=1))
+    cells["breakdown"] = [
+        " · ".join(f"{label} {share:.1%}" for label, share in row.sort_values(ascending=False).items()
+                   if share >= 0.0005)
+        for _, row in shares.iterrows()
+    ]
+    cells = cells.reset_index()
     cells["longitude"] = (cells["lon_bin"] + 0.5) * CELL_DEGREES
     cells["latitude"] = (cells["lat_bin"] + 0.5) * CELL_DEGREES
-    # Circle area grows with sqrt(hours) (radius with the fourth root): a few village cells hold
-    # thousands of hours and would otherwise shrink every other cell to a dot.
-    # The largest circle stays inside its ~550 m cell.
-    cells["radius_m"] = 30 + 240 * (cells["hours"] / cells["hours"].max()) ** 0.25
-    cells["color"] = cells["land_use"].map(lambda label: _rgba(color_of(label), 215))
-    cells["hours_label"] = cells["hours"].map(lambda v: f"{v:,.1f}")
-    cells["records_label"] = cells["records"].map(lambda v: f"{v:,}")
-    cells["dominant_label"] = cells["dominant_pct"].map(lambda v: f"{v:.0f}%")
+    # Spherical approximation for a longitude/latitude rectangle at this latitude.
+    step = np.radians(CELL_DEGREES)
+    cells["area_km2"] = 2 * 6371.0088**2 * step * np.sin(step / 2) * np.cos(np.radians(cells.latitude))
     return cells.drop(columns=keys), stats
-
-
-def _rgba(color: str, alpha: int) -> list[int]:
-    return [int(color[index:index + 2], 16) for index in (1, 3, 5)] + [alpha]
