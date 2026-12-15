@@ -1,18 +1,3 @@
-"""Objective 4 — data quality, positional accuracy and completeness.
-
-Layout follows the dashboard design: an inline filter toolbar, a KPI metric
-row, a master-detail participant directory, then analytical tabs. All numbers
-come from ``lib.data_quality``, which mirrors ``Objective4_Data_Quality.ipynb``.
-
-Colour rules (checked with the dataviz palette validator):
-- Environments reuse the land-use hues of Objective 2 (forest = green,
-  plantation = blue, house = red like built-up areas, open space = yellow like
-  fields). The light set passes all-pairs; no four-hue set passes on the dark
-  surface, so every environment chart also names the environment in an axis,
-  a panel title or a line dash, never by colour alone.
-- Recalculated values are blue, published reference values are grey.
-"""
-
 from __future__ import annotations
 
 import sys
