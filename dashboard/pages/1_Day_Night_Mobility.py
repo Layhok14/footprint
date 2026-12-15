@@ -424,8 +424,8 @@ if frame.empty:
 # --------------------------------------------------------------------------- #
 # Plots
 # --------------------------------------------------------------------------- #
-tab_overview, tab_daynight, tab_period = st.tabs(
-    ["Overview", "Day vs night", "Study period"]
+tab_overview, tab_daynight, tab_period, tab_per_person = st.tabs(
+    ["Overview", "Day vs night", "Study period", "Per-person averages"]
 )
 
 with tab_overview:
@@ -464,3 +464,69 @@ with tab_period:
             with col_right:
                 with st.container(border=True):
                     st.altair_chart(cum_charts[day], width="stretch")
+
+with tab_per_person:
+    agg_fn = "mean"
+
+    person_summary = (
+        frame.groupby(["ID", "DayNight"], observed=True, as_index=False)
+        .agg(
+            Duration_h=("Duration_h", agg_fn),
+            Length_km=("Length_km", agg_fn),
+            Speed_km_h=("Speed_km_h", agg_fn),
+            segments=("ID", "size"),
+        )
+    )
+    days = present_daynight(person_summary)
+    st.caption(
+        f"Each point is one participant ID's {agg_fn} per-segment value "
+        f"({person_summary['ID'].nunique():,} unique IDs). "
+        "Note: records are processed movement segments, not trip IDs."
+    )
+
+    cols = st.columns(len(MEASURES))
+    for col_ui, (col_name, label) in zip(cols, MEASURES):
+        upper = float(person_summary[col_name].quantile(0.95))
+        upper = upper * 1.1 if upper > 0 else 1.0
+        plot_df = person_summary[person_summary[col_name] <= upper]
+        chart = (
+            alt.Chart(plot_df)
+            .transform_density(
+                col_name,
+                as_=[col_name, "density"],
+                groupby=["DayNight"],
+            )
+            .mark_area(orient="horizontal", opacity=0.75, clip=True)
+            .encode(
+                x=alt.X(
+                    "density:Q",
+                    stack="center",
+                    impute=None,
+                    title=None,
+                    axis=alt.Axis(labels=False, values=[0], grid=False, ticks=False),
+                ),
+                y=alt.Y(
+                    f"{col_name}:Q",
+                    title=f"per-person {agg_fn} {label}",
+                    scale=alt.Scale(domain=[0, upper], nice=True),
+                    axis=alt.Axis(grid=True, format=".3f"),
+                ),
+                color=alt.Color(
+                    "DayNight:N",
+                    scale=alt.Scale(domain=days, range=[DAYNIGHT_COLOR[d] for d in days]),
+                    legend=None,
+                ),
+                column=alt.Column(
+                    "DayNight:N",
+                    sort=days,
+                    header=alt.Header(title=None, labelOrient="bottom", labelColor=INK),
+                ),
+            )
+            .properties(width=110, height=320, title=f"Per-person {agg_fn} {label}")
+            .configure_view(stroke=None)
+            .configure_axis(gridColor=GRID, labelColor=INK, titleColor=INK, domainColor=GRID)
+            .configure_title(color=INK)
+        )
+        with col_ui:
+            with st.container(border=True):
+                st.altair_chart(chart, width="stretch")

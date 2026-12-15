@@ -77,8 +77,18 @@ def load_track_file(fname: str, year: str) -> pd.DataFrame:
 @st.cache_data(show_spinner="Loading movement segments…")
 def load_tracks() -> pd.DataFrame:
     """All movement-segment records from the three released track files."""
+    cache_path = DATA_DIR / ".tracks_cache.parquet"
+    source_paths = [DATA_DIR / fname for fname in TRACK_FILES]
+    if cache_path.exists() and all(cache_path.stat().st_mtime >= p.stat().st_mtime for p in source_paths):
+        return pd.read_parquet(cache_path)
+
     frames = [load_track_file(fname, year) for fname, year in TRACK_FILES.items()]
-    return pd.concat(frames, ignore_index=True)
+    df = pd.concat(frames, ignore_index=True)
+    for col in ("DayNight", "LU", "file", "year"):
+        if col in df.columns:
+            df[col] = df[col].astype("category")
+    df.to_parquet(cache_path, index=False)
+    return df
 
 
 @st.cache_data(show_spinner="Loading positional-accuracy tests…")
