@@ -4,33 +4,69 @@
 
 Where do processed GPS segments cluster in Kaev Seima, and how does land use differ when we count segments, add time or add distance?
 
-The same journey can produce many intervals. Logging frequency changes row counts, and participants contribute unequal recording time. Start with all three measures, then check the spatial pattern and individual variation before drawing conclusions.
+The same journey can produce many intervals. Logging frequency changes row counts, and participants contribute unequal recording time. Read all three measures together before drawing conclusions.
 
 ## Page design
 
-Follow the [Objective 1 design](design.md) from `origin/feat/obj1` at `d17eff6`. The guide describes that branch. On this branch the page lives in [dashboard/app_pages](dashboard/app_pages/2_Land_Use_Map.py). Use its inline toolbar, four bordered metrics and analysis tabs. Keep participant IDs out of the map and scatter plot. The land-use category serves as the detail selection.
+The page lives in [dashboard/app_pages/2_Land_Use_Map.py](dashboard/app_pages/2_Land_Use_Map.py), and its charts are in [dashboard/lib/land_dashboard.py](dashboard/lib/land_dashboard.py). It is a single BI-style screen with no tabs and no scrolling, following the team feedback:
 
-Study period and Day / night affect every tab. Reset filters restores both to All. Read the segment count, distinct year × ID count, recorded hours and kilometres together. Open **Data sources, fields and calculations** for definitions.
+- Keep only two controls: **Study period** (All, 2018, 2019) and **Day / night** (All, Day, Night). Both apply to every chart. There is no reset button, map control, measure toggle, drop-down or expander.
+- Show one horizontal stacked bar and one map side by side, with the three box plots in one row underneath both.
+- Keep text to chart titles, axis titles and one legend line. Exact values are in the tooltips.
+- Use the Objective 1 page as the colour baseline.
 
-| Tab | What to inspect | How to interpret it |
+```
+┌ Title ───────────────────────────── [All|2018|2019]   [All|Day|Night] ┐
+│ [Segments]   [Year × ID pairs]   [Recorded hours]   [Recorded distance] │
+│ Land use ■ ■ ■ ■ ■                          Box plots: key on the right │
+│ ┌ Stacked bar ───────────┐  ┌ Map ─────────────────────────────────┐ │
+│ └────────────────────────┘  └──────────────────────────────────────┘ │
+│ ┌ Duration ─────┐ ┌ Distance ────┐ ┌ Speed ───────┐                   │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+| Block | What it shows | How to read it |
 |---|---|---|
-| Overview | Grouped bars, gap chart, time donut and downloadable table | Each percentage uses its own selected total. Select a bar to open that category on the map. |
-| Map | Bubbles, grid or both | A bubble marks the centre of a 0.005° cell. Colour identifies the category with the most hours. Size or shading shows hours, distance, records or IDs. Metric bands stay fixed across filters. |
-| Distributions | Duration in minutes, length in metres or speed in km/h | Box whiskers show the 5th and 95th percentiles. Violin widths show relative density within each category up to a shared cutoff. The scatter sums hours and km per year × ID for one land use. |
-| Participants | Individual time shares and pooled share | The median gives each eligible ID equal weight. The pooled share gives longer recordings more weight. Include zero shares for categories without observations. |
-| Transitions | Sankey and row-percentage heatmap | Read left to right. Width represents adjacent pairs or distinct year × ID contributors per connection. The heatmap divides each connection by the displayed total from its previous category. |
-| Day and night | Heatmap and five most frequent directions | The heatmap divides hours within each group. Bars divide changes by all within-group changes, including directions outside the top five. |
-| Findings | Conclusions and limitations | Uses the global filters with all categories, a five-ID map minimum and a 24-hour participant minimum. |
+| Title row | Page title and the two filters | The filters have no visible labels because their options name themselves. Every number and chart follows them. |
+| KPI strip | Segments, year × ID pairs, recorded hours, recorded distance | Hover a tile for its definition. IDs are counted separately in each study period. |
+| Legend line | One land-use legend for all charts, plus the box-plot key | Each land use keeps the same colour on every chart and under every filter. |
+| Stacked bar (left) | Each land use's share of segments, recorded time and distance | Each bar sums to 100% of its own measure. Labels appear inside segments of at least 7%. |
+| Map (right) | One bubble per 0.005° cell with at least 5 contributing IDs | Colour shows the land use with the most hours in the cell. Size shows recorded hours in fixed bands: <1, 1–10, 10–100, 100–1,000 and ≥1,000 h. Hover a bubble to see its breakdown. |
+| Three box plots (bottom) | Segment duration (minutes), distance (metres) and speed (km/h) by land use | The box spans P25–P75 and the whiskers reach P5 and P95. The dark line and the number after each whisker give the median. Only the first panel prints land-use names, because all three share the same row order. Each x-axis ends just past the largest P95. |
 
-Map focus limits hours and contributors to the selected category. Its percentage still uses all hours in that cell. The map hides cells below 5–20 contributing IDs, with 5 as the default. Hidden cells remain in page totals. Coordinates must be finite and within longitude ±180° and latitude ±90°. WGS84 is assumed for display. A cell cannot establish a destination, route or area of physical land cover.
+Each chart has a short title and an x-axis title with units.
 
-Each rectangle spans 0.005° in both dimensions. The dashboard estimates its area on a sphere of radius 6,371.0088 km at the cell latitude. At the default settings, 622 visible rectangles cover about 187.9 km² including space between observations. This footprint depends on grid size and the privacy threshold. Bubble radius has no geographic scale.
+### Sizing
 
-The participant minimum applies after global filtering. It ranges from 0 to 96 hours in six-hour steps and defaults to 24. IDs with zero total duration have no defined time share. The scatter uses IDs with observations in the selected category independently of this minimum.
+The charts grow with the browser window, and the page uses the full width with small side margins. CSS in the page gives the top row about 58% of the height left after the header, KPIs and legend (`100vh - 255px`), and the box plots about 42%. The bar and box charts use `height="stretch"` inside keyed containers (`lu_share`, `lu_box_0`–`lu_box_2`). Streamlit lays these out with flexbox, so the CSS sets `flex-basis` rather than `height`. The charts use `theme=None` so that Streamlit's chart theme does not add extra padding.
+
+The map frame (`lu_map`) is sized the same way. st_folium gives Leaflet a fixed pixel height, so a small `_FitToFrame` element in `lib/land_dashboard.py` resizes the map to its frame and re-fits the fixed extent. This keeps the OpenStreetMap credit visible. st_folium only runs scripts attached to the map's children, which is why the code is a map child.
+
+Screenshots at 1366 × 682, 1440 × 734 and 1920 × 874 px of visible area fit without scrolling.
+
+### Colour
+
+The page uses the Objective 1 inks and grid colours: text `#191919`, secondary text `#666666` and gridlines `#e6e6e6`. In night mode these become `#fafafa`, `#b0b8c4` and `#30363d`. The theme in `.streamlit/config.toml` uses the Objective 1 primary colour `#257de0`.
+
+Land-use colours follow the category and never its rank:
+
+| Land use | Colour |
+|---|---|
+| Built-up areas | red `#ec4647` |
+| Fields | yellow `#f2a600` (Objective 1 yellow) |
+| Forest | green `#008a17` |
+| Plantations | blue `#257de0` (Objective 1 blue) |
+| Unclassified (0) and missing | neutral greys `#8a8a8a` and `#c4c4c4` |
+
+The four hues pass the palette validator for every pair (worst colour-blind ΔE 8.3, worst normal-vision ΔE 21.8). Objective 1 orange `#f47230` was tested for built-up areas but failed against fields (ΔE 3.6 colour-blind, 12.4 normal vision), so built-up areas stay red. Yellow has low contrast on white, so the percentage labels, legend and tooltips carry the values.
+
+### Map rules
+
+Cells with fewer than 5 contributing IDs are hidden, but page totals still include them. The map extent is fixed across filters, so places stay in the same position. Coordinates must be finite and within longitude ±180° and latitude ±90°. WGS84 is assumed for display. Each 0.005° cell covers about 0.3 km². Bubble radius is a screen symbol with no geographic scale. A cell cannot establish a destination, route or area of physical land cover.
 
 ## Calculation and findings
 
-One row represents a processed interval. Sum `Duration_h` for hours and `Length_km` for distance. For example, a difference of 0.01 days between End and Start corresponds to 0.24 hours. Calculate the percentage-point gap from unrounded shares.
+One row represents a processed interval. Sum `Duration_h` for hours and `Length_km` for distance. For example, a difference of 0.01 days between End and Start corresponds to 0.24 hours. Calculate percentages from unrounded totals.
 
 | Land use | Segment share | Hour share | Distance share | Hour share − distance share |
 |---|---:|---:|---:|---:|
@@ -40,29 +76,23 @@ One row represents a processed interval. Sum `Duration_h` for hours and `Length_
 | Forest | 7.78% | 7.57% | 8.03% | −0.46 pp |
 | Unclassified (0) | 0.15% | 0.27% | 0.25% | +0.02 pp |
 
-With all three files selected, fields lead in records and distance. Built-up areas account for the most time. Fields accumulate 1.16 km per recorded hour compared with 0.59 in built-up areas. This ratio includes intervals with little movement. The data cannot establish what people were doing.
+With all three files selected, fields lead in segments and distance. Built-up areas account for the most time. Fields accumulate 1.16 km per recorded hour, compared with 0.59 in built-up areas. This ratio includes intervals with little movement, and the data cannot establish what people were doing.
 
-At the 24-hour minimum, fields account for 35.5% of pooled time versus a median individual share of 22.1%. Use Objective 3 to investigate variation in coverage. In 2018, fields account for 46.2% of daytime hours and 37.6% of nighttime hours. Objective 1 provides the temporal comparison. Check GPS accuracy and missing tracking in Objective 4 before generalizing across periods.
+In 2018, fields account for 46.2% of daytime hours. Objective 1 provides the temporal comparison. Check GPS accuracy and missing tracking in Objective 4 before generalising across periods.
 
-## Observed transitions
-
-Within each file, pair adjacent rows only when ID matches, N advances by one, both intervals have positive finite duration and the earlier End equals the next Start. This excludes 1,118 discontinuities. Apply filters after pairing. Day and Night each require both intervals to match. All also includes 192 pairs that change both time-of-day and land-use labels.
-
-The 93,711 label changes include 17,156 immediate returns to the previous category. GPS uncertainty near boundaries can produce this pattern. A link describes adjacent classifications and cannot establish a journey or destination. An ID can contribute to multiple connections, so shares in IDs mode use the sum of connection-level counts.
+The participant-level shares, land-use transitions and day/night heatmap are no longer on the page. They remain in `src/objective2.ipynb`, which still imports `lib/transitions.py`, `lib/movement_distributions.py` and `lib/land_use.py`. Keep those modules.
 
 ## Test the page
 
 Run `.venv/bin/streamlit run dashboard/app.py` from the repository root and open **Land-use map**.
 
-1. Confirm 2,626,418 segments, 348 year × ID pairs, 64,247.1 h and 55,643.1 km. Download the CSV and check that each share column sums to 100% within rounding tolerance.
-2. Switch to **Time minus distance** and compare fields with built-up areas. The signs should differ.
-3. Open **Map** with all categories. Expect 622 visible and 959 hidden cells. Fields lead in 354 visible cells. Focus on forest and inspect a mixed cell. Its share can be below 100%. Raise the threshold and verify that page totals stay fixed.
-4. Compare the side-by-side plots in **Box & violin** for all three measures. Toggle P99 to see the longer tails. Compare the medians with the percentile table. Open **Time vs distance** and change the scatter category independently.
-5. In **Participants**, raise the minimum from 24 to 96 hours. The eligible count should drop from 335 to 281.
-6. Select 2019 and Night. Check that the heatmap has one column and avoids a day/night comparison. Reset the global filters and verify the original totals.
-7. In **Transitions**, confirm 93,711 changes from 343 year × ID pairs and 20 connections. Built-up areas → fields leads with 19,984 changes. Include unchanged labels to see 2,624,952 adjacent pairs.
-8. Compare Grid and Bubbles + grid using Distance, Segments and Participants. Switching metrics must preserve the visible cell count and the time-based land-use colours.
-9. Open **Findings**. Under the default selection, check that fields lead in 354 visible cells and built-up areas lead in total hours. Choose Night to check that no day-versus-night claim remains.
+1. Confirm that the only controls are the two filters, that the page has no tabs or expanders, and that it fits one screen without scrolling.
+2. With All / All, confirm 2,626,418 segments, 348 year × ID pairs, 64,247 h and 55,643 km.
+3. In the stacked bar, built-up areas should lead on recorded time (48%) and fields on segments (44%) and distance (48%). Each bar should reach 100%.
+4. On the map, expect 622 visible cells, with 959 hidden below the 5-ID minimum. Fields should colour 354 cells. Hover a mixed cell and check that its share is below 100%.
+5. Check that each box plot has a title and units on the x-axis, and that every row shows a median number.
+6. Select 2019 and Night. The KPIs should show 463,288 segments and 197 pairs, and the map should show 201 cells. Land-use colours must not change.
+7. Switch back to All / All and confirm the totals from step 2.
 
 To verify the calculations in a fresh kernel without saving local output to the repository, run the following from the repository root.
 
