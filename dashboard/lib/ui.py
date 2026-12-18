@@ -1,10 +1,8 @@
-"""Small shared UI helpers: page headers, caveats and dataset status."""
+"""Small shared UI helpers: page headers, caveats and sidebar controls."""
 
 from __future__ import annotations
 
 import streamlit as st
-
-from lib.data import file_status, missing_files
 
 
 def page_header(objective: str, title: str, question: str) -> None:
@@ -86,19 +84,3 @@ def sidebar_status() -> None:
         night_mode = st.toggle("🌙 Night mode", key="night_mode")
         if night_mode:
             _apply_night_mode_css()
-        st.divider()
-
-        st.subheader("Dataset status")
-        status = file_status()
-        for _, row in status.iterrows():
-            icon = "✅" if row["available"] else "❌"
-            st.markdown(f"{icon} `{row['file']}`")
-
-        missing = missing_files()
-        if missing:
-            st.warning(
-                "Some files are missing. See **Dataset setup** on the home page.",
-                icon="⚠️",
-            )
-        else:
-            st.success("All dataset files found.", icon="✅")
