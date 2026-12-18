@@ -48,6 +48,15 @@ Pages:
 - **Objective 3** — participant profiles.
 - **Objective 4** — data quality and completeness.
 
+On the Objective 2 page, study period and day/night filter all seven tabs.
+Compare segment, hour and distance shares, then select a bar to focus the map.
+Switch between bubbles and grid cells to explore recorded activity. The map
+hides cells with fewer than five contributing year × ID pairs. Findings explains
+coverage, participant differences and uncertainty in consecutive land-use labels.
+
+See the [Objective 2 analysis and checks](next_improvment_dashboard.md) and
+[reproducible notebook](src/objective2.ipynb).
+
 If `datasets/` is missing or incomplete, the app shows the setup instructions instead of failing.
 
 ## Important Guides
