@@ -15,11 +15,11 @@ st.set_page_config(page_title="Movement by land use · Footprints", page_icon=":
 # Tighter spacing so the whole page fits one screen without scrolling.
 st.markdown("""<style>
 .block-container {padding: 3.4rem 1.5rem 0.4rem; max-width: 100%;}
-/* Charts grow with the window: ~58% of the free height for row 1, ~42% for the box plots. */
-.st-key-lu_share {flex: 0 0 calc((100vh - 255px) * 0.58) !important; min-height: 0 !important;}
-.st-key-lu_map iframe {height: calc((100vh - 255px) * 0.58 - 30px) !important;}
+/* Charts grow with the window: ~50% of the free height for each row. */
+.st-key-lu_share {flex: 0 0 calc((100vh - 270px) * 0.5) !important; min-height: 0 !important;}
+.st-key-lu_map iframe {height: calc((100vh - 270px) * 0.5 - 30px) !important;}
 .st-key-lu_box_0, .st-key-lu_box_1, .st-key-lu_box_2
-    {flex: 0 0 calc((100vh - 255px) * 0.42) !important; min-height: 0 !important;}
+    {flex: 0 0 calc((100vh - 270px) * 0.5) !important; min-height: 0 !important;}
 .st-key-lu_share > div, .st-key-lu_box_0 > div, .st-key-lu_box_1 > div, .st-key-lu_box_2 > div
     {flex: 1 1 0 !important; min-height: 0 !important;}
 [data-testid="stVerticalBlock"] {gap: 0.5rem;}
@@ -75,7 +75,7 @@ with right, st.container(border=True), st.container(key="lu_map"):
     render_map(periods, day_night, height=300)
 
 # --- Row 2: three box plots under both ------------------------------------- #
-for i, (panel, measure) in enumerate(zip(st.columns([1.25, 1, 1], gap="small"), BOX_MEASURES)):
+for i, (panel, measure) in enumerate(zip(st.columns([1.3, 1, 1], gap="small"), BOX_MEASURES)):
     with panel, st.container(border=True), st.container(key=f"lu_box_{i}"):
         chart, _ = box_plot(periods, day_night, measure, labels, show_labels=i == 0)
         if chart is None:
