@@ -1,6 +1,6 @@
 """Aggregated Objective 4 data: positional accuracy, completeness and coverage.
 
-Everything here mirrors ``Objective4_Data_Quality.ipynb`` so the dashboard and
+Everything here mirrors ``notebooks/objective4.ipynb`` so the dashboard and
 the notebook report the same numbers. Rules shared with the notebook:
 
 - **Nothing is filtered.** No record and no test fix is dropped; quality

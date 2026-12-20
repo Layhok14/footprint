@@ -67,5 +67,5 @@ Run `.venv/bin/streamlit run dashboard/app.py` from the repository root and open
 To verify the calculations in a fresh kernel without saving local output to the repository, run the following from the repository root.
 
 ```bash
-.venv/bin/jupyter-nbconvert --to notebook --execute src/objective2.ipynb --output /tmp/foot_verified.ipynb --ExecutePreprocessor.timeout=300 --ExecutePreprocessor.kernel_name=python3
+.venv/bin/jupyter-nbconvert --to notebook --execute notebooks/objective2.ipynb --output /tmp/foot_verified.ipynb --ExecutePreprocessor.timeout=300 --ExecutePreprocessor.kernel_name=python3
 ```
