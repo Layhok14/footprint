@@ -72,7 +72,7 @@ With all three files selected, fields lead in segments and distance. Built-up ar
 
 In 2018, fields account for 46.2% of daytime hours. Objective 1 provides the temporal comparison. Check GPS accuracy and missing tracking in Objective 4 before generalising across periods.
 
-The participant-level shares, the transitions Sankey and the day/night heatmap are not on the page. They remain in `src/objective2.ipynb`, which still imports `lib/transitions.py`, `lib/movement_distributions.py` and `lib/land_use.py`. Keep those modules.
+The participant-level shares, the transitions Sankey and the day/night heatmap are not on the page. They remain in `notebooks/objective2.ipynb`, which still imports `lib/transitions.py`, `lib/movement_distributions.py` and `lib/land_use.py`. Keep those modules.
 
 ## Test the page
 
