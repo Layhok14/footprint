@@ -1,6 +1,6 @@
 """Aggregated Objective 2 data for the interactive land-use dashboard.
 
-Design rules shared with ``src/objective2.ipynb``:
+Design rules shared with ``notebooks/objective2.ipynb``:
 
 - Colour follows the land-use category, never its rank. The four land-use hues
   were checked with the dataviz palette validator (light mode, all pairs, as a

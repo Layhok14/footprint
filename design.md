@@ -1,30 +1,91 @@
-# Footprints Dashboard Design
+# Footprints Dashboard Design Guide
 
-## Overview
-The **Footprints** Streamlit dashboard visualizes processed GPS movement segments from the Pepey et al. (2022) Mondulkiri, Cambodia follow-up dataset across four project objectives.
+Rules for keeping every page in the Footprints dashboard clear, consistent, and readable for humans.
 
-## Page 1: Day and Night Mobility (`dashboard/pages/1_Day_Night_Mobility.py`)
-Page 1 follows an enterprise **accounts-style** master-detail layout:
+## Core principles
 
-1. **Inline Filter Toolbar**
-   - Bordered container at the top of the page.
-   - **Participant ID search** (`st.text_input` with substring matching).
-   - **Study period** (`st.segmented_control`: `All`, `2018`, `2019`).
-   - **Day / night** (`st.segmented_control`: `All`, `Day`, `Night`).
+- **Keep it plain.** Use whitespace, headings, and typography instead of extra boxes, borders, or colored accents.
+- **One control rule.** Only expose **Study period** (`All`, `2018`, `2019`) and **Day / night** (`All`, `Day`, `Night`) buttons where filtering is needed. Do not add extra search boxes, toggles, or nested tabs unless a task genuinely requires them.
+- **No cards inside cards.** Never put bordered boxes inside another bordered container.
+- **No visual clutter.** No emojis in headings or icons, no colored top or left border strips, no ALL-CAPS kickers above headings, and no divider line between every paragraph.
+- **Equal heights, single-line numbers.** Summary KPI boxes in a row must share one fixed height, and their main numbers must stay on one line (`white-space: nowrap`, `font-variant-numeric: tabular-nums`).
+- **Wrap table text.** Use plain HTML tables (not `st.dataframe`) for glossary or text-heavy tables so sentences wrap cleanly without getting cut off on the right.
+- **Keep tables visible and unboxed.** Do not hide tables inside `st.expander` or wrap them in bordered box containers (like `.table-wrap`). Place each table directly under a clear section heading using horizontal rules only.
 
-2. **KPI Metric Row**
-   - Four bordered `st.metric` cards: **Movement segments** (with participant count delta), **Median duration**, **Median length**, and **Median speed**.
+## Writing rules
 
-3. **Master-Detail Participant Directory**
-   - Interactive `st.dataframe` (`on_select="rerun"`, `selection_mode="single-row"`) summarizing each participant-release pair (`ID`, `year`, `segments`, `day_segments`, `day_share_pct` as a `ProgressColumn`, and median duration/length/speed).
-   - Selecting a row opens a **Selected participant** detail card below with participant-specific KPIs and a day/night summary table.
+- **No em-dashes or en-dashes.** Use a period, colon, comma, or parentheses instead.
+- **Short and specific.** Say what the data shows in plain words a classmate or teacher can scan in five seconds.
+- **Define jargon.** Use **Tracked ID** (with a brief note explaining `151 in 2018 + 197 in 2019, no overlap`) instead of `Year x ID pairs`.
+- **Be explicit about totals.** Wrap unfiltered KPI boxes under an **Overview information** section and state which study years are included (`2018 and 2019 combined`, `2018`, or `2019`). Use `Total` prefixes for sums (`Total movement segments`, `Total tracked IDs`, `Total recorded hours`, `Total recorded distance`).
+- **Consistent unit note.** Always remember that one row is one processed movement segment, not a person, a full trip, or a raw GPS point.
 
-4. **Analytical Tabs**
-   - **Overview**: Grouped bar chart of record counts by day/night and release, plus a crosstab and methodological notes.
-   - **Day vs night**: Horizontal log-scale box-and-whisker plots for duration, length, and speed with whisker end-caps, rounded IQR boxes, bold median ticks with direct value labels, and dashed vertical gridlines, paired with a summary statistics table.
-   - **Study period**: ECDF curves by release within each day/night period and a median comparison table.
+## Colors (Objective 1 baseline)
 
-## Theming & Night Mode (`dashboard/lib/ui.py` & `.streamlit/config.toml`)
-- **Base Theme**: Configured in `.streamlit/config.toml` (`base = "light"`, primary `#257de0`).
-- **Night Mode Toggle**: `st.toggle("🌙 Night mode", key="night_mode")` in `sidebar_status()` applies dark-mode CSS (`#0e1117` app background, `#161b22` cards/sidebar, `#30363d` borders, `#fafafa` text) across containers, inputs, segmented controls, tabs, expanders, and `.vega-embed` chart backgrounds.
-- **Chart Palette Adaptation**: `1_Day_Night_Mobility.py` switches `INK`, `INK2`, and `GRID` to light ink and dark gridlines when `night_mode` is active.
+Use Objective 1 (`dashboard/app_pages/1_Day_Night_Mobility.py`) as the baseline palette across all pages. Reserve data colors for charts and legends; do not paint headings, cards, or body words in accent colors.
+
+| Meaning | Hex |
+|---|---|
+| `2018` / `Night` | `#257de0` (blue) |
+| `2019` | `#f47230` (orange) |
+| `Day` | `#f2a600` (yellow) |
+
+Light and dark theme neutrals follow `st.session_state.get("night_mode")`:
+
+| Token | Light mode | Night mode |
+|---|---|---|
+| `INK` (primary text) | `#191919` | `#fafafa` |
+| `INK2` (secondary text) | `#5c646c` | `#b0b8c4` |
+| `GRID` (chart gridlines) | `#e4e7ea` | `#30363d` |
+| `CARD_BG` | `#ffffff` | `#161b22` |
+| `CARD_BORDER` | `#d8dde3` | `#30363d` |
+
+## Chart and axis label format
+
+Always use **sentence case** and always label **both** axes. Do not leave an axis blank (`title=None`) or use bare labels like `"Rows"` or `"%"`.
+
+| Axis type | Format | Examples |
+|---|---|---|
+| Counts | `Number of <items> (count)` | `Number of movement segments (count)`, `Number of tracked IDs (count)` |
+| Measurements | `<Measure> (<unit>)` | `Duration (h)`, `Distance (km)`, `Speed (km/h)`, `Positional error (m)` |
+| Shares | `Share of <items> (%)` | `Share of movement segments (%)`, `Share of recorded hours (%)` |
+| Scaled values | `Number of <items> (<scale>)` | `Number of GPS points (millions)` |
+| Categories | `<Category>` or `<Category> (<detail>)` | `Study period (season)`, `Source CSV file`, `Land-use category`, `Time of day` |
+| Legends | Short noun in sentence case | `Study year`, `Day or night`, `Land-use category` |
+
+Other chart checks:
+
+- Add right/left padding and enough axis domain headroom so bar value labels and axis names never clip.
+- Match tooltip labels to the same `Measure (unit)` format as the axes.
+- Use standard SI abbreviations (`m`, `km`, `h`, `km/h`, `%`).
+
+## Page structure
+
+- **Home (`0_Home.py`)**: About the dataset (top, with 2018 vs 2019 table), Overview information (4 equal-height KPI boxes), movement segment count charts (aligned titles/subtitles with `padding.top = 20`), Context (scope, measurements, categories, and key terms in a wrapped table), and Objectives list.
+- **Objective pages (`1_` to `4_`)**: Follow the same palette, axis labels, and writing rules above. Keep controls minimal and group related visuals cleanly on one screen where possible.
+
+## Teammate page checklist
+
+Apply the general rules above to every page, plus these page-specific changes:
+
+- **1. Day and night mobility (`1_Day_Night_Mobility.py`)**
+  - Remove the search box and combine into one page.
+  - Remove cumulative charts and per-person averages.
+- **2. Land-use map (`2_Land_Use_Map.py`)**
+  - Align colors with the baseline palette.
+  - Remove tabs and combine onto one screen: 1 horizontal stacked bar chart, 1 map, and the 3 box plots.
+- **3. Participant profiles (`3_Participants.py`)**
+  - Keep the 2 cohort distribution plots by study period.
+  - Update the section *Why exposure normalization matters for cross-participant comparisons* to strengthen the research explanation.
+- **4. Data quality (`4_Data_Quality.py`)**
+  - Keep positional accuracy plots.
+  - Replace the tracking coverage plot with a clearer view of untracked duration.
+  - Revise questionnaire wording for clarity.
+
+## Before merging a page
+
+- Only **Study period** and **Day / night** filters remain (no extra buttons).
+- Colors match the Objective 1 baseline palette and adapt to `night_mode`.
+- Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels.
+- No nested cards, no em-dashes or en-dashes, no emojis in headings, and KPI boxes share one height with single-line numbers.
+- Text-heavy tables are visible under a clear heading, unboxed (no `.table-wrap` or `st.expander`), and wrap cleanly without cut-off sentences.
