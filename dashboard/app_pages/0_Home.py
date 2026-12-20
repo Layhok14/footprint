@@ -51,9 +51,9 @@ def _inject_home_css() -> None:
         .kpi-box {{
             background-color: {CARD_BG};
             border: 1px solid {CARD_BORDER};
-            border-radius: 6px;
-            padding: 20px 20px;
-            height: 170px;
+            border-radius: 8px;
+            padding: 18px 20px;
+            height: 138px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -61,13 +61,13 @@ def _inject_home_css() -> None:
         }}
         .kpi-label {{
             color: {INK2};
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 500;
             line-height: 1.3;
         }}
         .kpi-value {{
             color: {INK};
-            font-size: clamp(1.55rem, 2.05vw, 2.1rem);
+            font-size: clamp(1.5rem, 1.95vw, 2rem);
             font-weight: 700;
             letter-spacing: -0.02em;
             line-height: 1.15;
@@ -76,26 +76,44 @@ def _inject_home_css() -> None:
         }}
         .kpi-note {{
             color: {INK2};
-            font-size: 0.84rem;
+            font-size: 0.82rem;
             line-height: 1.35;
         }}
         .home-table {{
             width: 100%;
             border-collapse: collapse;
-            margin-top: 0.25rem;
-            font-size: 0.93rem;
+            margin: 0.4rem 0 0 0 !important;
+            border: none !important;
+            font-size: 0.92rem;
         }}
         .home-table th {{
             text-align: left;
             color: {INK2};
             font-weight: 600;
             padding: 10px 12px;
-            border-bottom: 1px solid {CARD_BORDER};
+            background-color: transparent !important;
+            border-top: none !important;
+            border-left: none !important;
+            border-right: none !important;
+            border-bottom: 1px solid {CARD_BORDER} !important;
+            white-space: nowrap;
+        }}
+        .home-table th.num,
+        .home-table td.num {{
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }}
+        .home-table tbody tr:last-child td {{
+            border-bottom: none !important;
         }}
         .home-table td {{
             color: {INK};
             padding: 10px 12px;
-            border-bottom: 1px solid {ROW_BORDER};
+            border-top: none !important;
+            border-left: none !important;
+            border-right: none !important;
+            border-bottom: 1px solid {ROW_BORDER} !important;
             vertical-align: top;
             line-height: 1.45;
             white-space: normal;
@@ -265,7 +283,7 @@ _inject_home_css()
 
 st.title("Footprints")
 st.markdown(
-    "Human movement GPS tracks from Kaev Seima, Mondulkiri, Cambodia (2018-2019)."
+    "Human movement GPS tracks from Kaev Seima, Mondulkiri, Cambodia (2018 to 2019)."
 )
 
 if not datasets_available():
@@ -320,10 +338,10 @@ st.markdown(
           <th>Year</th>
           <th>Season</th>
           <th>Dates</th>
-          <th>Enrolled</th>
+          <th class="num">Enrolled</th>
           <th>Tracked IDs</th>
-          <th>Rows</th>
-          <th>Hours</th>
+          <th class="num">Rows</th>
+          <th class="num">Hours</th>
           <th>CSV files</th>
         </tr>
       </thead>
@@ -332,20 +350,20 @@ st.markdown(
           <td><strong>2018</strong></td>
           <td>Rainy</td>
           <td>Apr to Sep 2018</td>
-          <td>160</td>
+          <td class="num">160</td>
           <td>{ids_2018} (G001 to G160)</td>
-          <td>{rows_2018:,}</td>
-          <td>{hours_2018:,.0f} h</td>
+          <td class="num">{rows_2018:,}</td>
+          <td class="num">{hours_2018:,.0f} h</td>
           <td>GPStracks2018.csv</td>
         </tr>
         <tr>
           <td><strong>2019</strong></td>
           <td>Dry</td>
           <td>Feb to Apr 2019</td>
-          <td>200</td>
+          <td class="num">200</td>
           <td>{ids_2019} (G_II_001 to G_II_200)</td>
-          <td>{rows_2019:,}</td>
-          <td>{hours_2019:,.0f} h</td>
+          <td class="num">{rows_2019:,}</td>
+          <td class="num">{hours_2019:,.0f} h</td>
           <td>GPStracks2019-part1.csv, part2.csv</td>
         </tr>
       </tbody>
@@ -360,6 +378,7 @@ st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 # Overview information (4 equal-height boxes, single-line numbers)
 # --------------------------------------------------------------------------- #
 st.subheader("Overview information")
+st.caption("Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files.")
 
 c1, c2, c3, c4 = st.columns(4, gap="medium")
 c1.markdown(
@@ -467,6 +486,12 @@ rows_html = "".join(
     f'<tr><td class="term-cell">{term}</td><td>{meaning}</td></tr>'
     for term, meaning in context_items
 )
+st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Key terms, fields, and categories (plain visible table, no wrapper/expander)
+# --------------------------------------------------------------------------- #
+st.subheader("Key terms, fields, and categories")
 st.markdown(
     f"""
     <table class="home-table">
