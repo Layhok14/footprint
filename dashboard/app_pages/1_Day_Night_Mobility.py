@@ -1,4 +1,4 @@
-"""Objective 1 — day/night and study-period patterns in recorded mobility."""
+"""Objective 1: day/night and study-period patterns in recorded mobility."""
 
 from __future__ import annotations
 
@@ -15,7 +15,9 @@ import streamlit as st
 from lib.data import load_tracks, require_datasets
 from lib.ui import caveat, page_header, sidebar_status
 
-st.set_page_config(page_title="Objective 1 — Day/Night", page_icon="", layout="wide")
+st.set_page_config(
+    page_title="Objective 1: Day and night mobility", page_icon="", layout="wide"
+)
 sidebar_status()
 
 page_header(
@@ -28,49 +30,30 @@ caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #
-# Conventions (kept in step with src/objective1.ipynb)
+# Conventions (aligned with design.md and src/objective1.ipynb)
 # --------------------------------------------------------------------------- #
 if st.session_state.get("night_mode"):
     INK, INK2, GRID = "#fafafa", "#b0b8c4", "#30363d"
 else:
-    INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-BLUE, ORANGE = "#257de0", "#f47230"
-YELLOW = "#f2a600"
+    INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+BLUE, ORANGE, YELLOW = "#257de0", "#f47230", "#f2a600"
 
 DAYNIGHT_ORDER = ["Day", "Night"]
 DAYNIGHT_COLOR = {"Day": YELLOW, "Night": BLUE}
 YEAR_ORDER = ["2018", "2019"]
 YEAR_COLOR = {"2018": BLUE, "2019": ORANGE}
 MEASURES = [
-    ("Duration_h", "duration (h)"),
-    ("Length_km", "length (km)"),
-    ("Speed_km_h", "speed (km/h)"),
+    ("Duration_h", "Duration (h)"),
+    ("Length_km", "Distance (km)"),
+    ("Speed_km_h", "Speed (km/h)"),
 ]
-MEASURE_LABELS = [label for _, label in MEASURES]
 
-# ECDF data are thinned before they are sent to the browser.
 alt.data_transformers.disable_max_rows()
-
-
-def fmt(value: float, unit: str, digits: int = 2) -> str:
-    return "n/a" if pd.isna(value) else f"{value:,.{digits}f} {unit}"
 
 
 def present_daynight(frame: pd.DataFrame) -> list[str]:
     labels = set(frame["DayNight"].dropna().unique())
     return [label for label in DAYNIGHT_ORDER if label in labels]
-
-
-def ecdf_points(values, max_points: int = 400):
-    """Positive-value ECDF, thinned to at most max_points for plotting."""
-    v = np.sort(np.asarray(values)[np.isfinite(values) & (values > 0)])
-    n = len(v)
-    if n == 0:
-        return v, v, 0
-    if n > max_points:
-        idx = np.unique(np.linspace(0, n - 1, max_points).astype(int))
-        return v[idx], (idx + 1) / n * 100, n
-    return v, np.arange(1, n + 1) / n * 100, n
 
 
 def counts_chart(frame: pd.DataFrame) -> alt.Chart:
@@ -81,27 +64,46 @@ def counts_chart(frame: pd.DataFrame) -> alt.Chart:
         .size()
         .rename(columns={"size": "records"})
     )
+    max_records = float(counts["records"].max()) if not counts.empty else 1.0
     select = alt.selection_point(fields=["year"], bind="legend")
-    hover = alt.selection_point(on="pointerover", fields=["year", "DayNight"], empty=True)
+    hover = alt.selection_point(
+        on="pointerover", fields=["year", "DayNight"], empty=True
+    )
 
     base = alt.Chart(counts).encode(
-        x=alt.X("DayNight:N", title=None, sort=days, axis=alt.Axis(labelAngle=0, grid=False)),
+        x=alt.X(
+            "DayNight:N",
+            title="Time of day",
+            sort=days,
+            axis=alt.Axis(labelAngle=0, grid=False, labelColor=INK, titleColor=INK),
+        ),
         xOffset=alt.XOffset("year:N", sort=years),
-        y=alt.Y("records:Q", title="processed movement segments (records)"),
+        y=alt.Y(
+            "records:Q",
+            title="Number of movement segments (count)",
+            scale=alt.Scale(domain=[0, max_records * 1.15]),
+            axis=alt.Axis(
+                grid=True,
+                gridColor=GRID,
+                labelColor=INK,
+                titleColor=INK,
+                format=",",
+            ),
+        ),
         color=alt.condition(
             select,
             alt.Color(
                 "year:N",
                 scale=alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years]),
-                title="release",
+                title="Study year",
             ),
             alt.value("#d9d9d9"),
         ),
         opacity=alt.condition(hover, alt.value(1.0), alt.value(0.35)),
         tooltip=[
-            alt.Tooltip("year:N", title="release"),
-            alt.Tooltip("DayNight:N"),
-            alt.Tooltip("records:Q", format=","),
+            alt.Tooltip("year:N", title="Study year"),
+            alt.Tooltip("DayNight:N", title="Time of day"),
+            alt.Tooltip("records:Q", title="Number of movement segments (count)", format=","),
         ],
     )
     bars = base.mark_bar()
@@ -109,7 +111,7 @@ def counts_chart(frame: pd.DataFrame) -> alt.Chart:
         dy=-8,
         baseline="bottom",
         align="center",
-        fontSize=13,
+        fontSize=12,
         fontWeight="bold",
     ).encode(
         text=alt.Text("records:Q", format=","),
@@ -117,7 +119,11 @@ def counts_chart(frame: pd.DataFrame) -> alt.Chart:
     )
     return (
         (bars + labels)
-        .properties(height=340, title="Segments by day/night and release")
+        .properties(
+            height=300,
+            padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
+            title=alt.Title("Segments by time of day and study year", color=INK),
+        )
         .add_params(select, hover)
     )
 
@@ -147,7 +153,9 @@ def box_stats(frame: pd.DataFrame) -> pd.DataFrame:
                     "iqr": iqr,
                     "mean": positive.mean(),
                     "positive_records": len(positive),
-                    "median_txt": f"med {median:,.3f}" if median < 1 else f"med {median:,.2f}",
+                    "median_txt": (
+                        f"med {median:,.3f}" if median < 1 else f"med {median:,.2f}"
+                    ),
                     "q1_txt": f"{q1:,.3f}" if q1 < 1 else f"{q1:,.2f}",
                     "q3_txt": f"{q3:,.3f}" if q3 < 1 else f"{q3:,.2f}",
                 }
@@ -155,39 +163,46 @@ def box_stats(frame: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def distribution_charts(frame: pd.DataFrame) -> list[tuple[str, alt.Chart]]:
+def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
     stats = box_stats(frame)
     days = present_daynight(frame)
-    panels = []
-    for column, label in MEASURES:
+    panels: dict[str, alt.Chart] = {}
+    for _, label in MEASURES:
         part = stats[stats["measure"] == label]
         if part.empty:
             continue
+
+        x_min = float(part[["lo", "mean"]].min().min()) * 0.85
+        x_max = float(part[["hi", "mean"]].max().max()) * 1.18
+        if x_min <= 0:
+            x_min = float(part["lo"].min()) * 0.85
+
         hover = alt.selection_point(on="pointerover", fields=["DayNight"], empty=True)
         zoom = alt.selection_interval(bind="scales", encodings=["x"])
         tooltip = [
-            alt.Tooltip("DayNight:N", title="Period"),
-            alt.Tooltip("median:Q", title="Median", format=",.4f"),
-            alt.Tooltip("mean:Q", title="Mean", format=",.4f"),
+            alt.Tooltip("DayNight:N", title="Time of day"),
+            alt.Tooltip("median:Q", title=f"Median ({label})", format=",.4f"),
+            alt.Tooltip("mean:Q", title=f"Mean ({label})", format=",.4f"),
             alt.Tooltip("q1:Q", title="Q1 (25%)", format=",.4f"),
             alt.Tooltip("q3:Q", title="Q3 (75%)", format=",.4f"),
             alt.Tooltip("iqr:Q", title="IQR", format=",.4f"),
             alt.Tooltip("lo:Q", title="Lower whisker", format=",.4f"),
             alt.Tooltip("hi:Q", title="Upper whisker", format=",.4f"),
-            alt.Tooltip("positive_records:Q", title="Positive records", format=","),
+            alt.Tooltip("positive_records:Q", title="Positive segments (count)", format=","),
         ]
         base = alt.Chart(part).encode(
             x=alt.X("lo:Q"),
             opacity=alt.condition(hover, alt.value(1.0), alt.value(0.35)),
             tooltip=tooltip,
         )
-        # Wide invisible hit area so hovering anywhere along a row triggers highlight + tooltip
         hit = base.mark_bar(size=64, opacity=0.0).encode(
             x="lo:Q",
             x2="hi:Q",
             opacity=alt.value(0.0),
         )
-        whisker = base.mark_rule(color=INK2, strokeWidth=1.8).encode(x="lo:Q", x2="hi:Q")
+        whisker = base.mark_rule(color=INK2, strokeWidth=1.8).encode(
+            x="lo:Q", x2="hi:Q"
+        )
         lo_cap = base.mark_tick(size=18, thickness=1.8, color=INK2).encode(x="lo:Q")
         hi_cap = base.mark_tick(size=18, thickness=1.8, color=INK2).encode(x="hi:Q")
         box = base.mark_bar(
@@ -219,141 +234,150 @@ def distribution_charts(frame: pd.DataFrame) -> list[tuple[str, alt.Chart]]:
         ).encode(x="mean:Q")
         median_label = base.mark_text(
             dy=-28,
-            fontSize=13,
+            fontSize=12,
             fontWeight="bold",
             color=INK,
-        ).encode(
-            x="median:Q",
-            text="median_txt:N",
+        ).encode(x="median:Q", text="median_txt:N")
+        q1_label = base.mark_text(dy=29, fontSize=10, color=INK2).encode(
+            x="q1:Q", text="q1_txt:N"
         )
-        q1_label = base.mark_text(
-            dy=29,
-            fontSize=10,
-            color=INK2,
-        ).encode(
-            x="q1:Q",
-            text="q1_txt:N",
+        q3_label = base.mark_text(dy=29, fontSize=10, color=INK2).encode(
+            x="q3:Q", text="q3_txt:N"
         )
-        q3_label = base.mark_text(
-            dy=29,
-            fontSize=10,
-            color=INK2,
-        ).encode(
-            x="q3:Q",
-            text="q3_txt:N",
-        )
-        panels.append(
+        panels[label] = (
             (
-                label,
-                (whisker + lo_cap + hi_cap + box + median + mean_dot + median_label + q1_label + q3_label + hit)
-                .encode(
-                    x=alt.X(
-                        scale=alt.Scale(type="log", nice=True),
-                        axis=alt.Axis(
-                            grid=True,
-                            gridColor=GRID,
-                            gridDash=[2, 2],
-                            tickCount=5,
-                        ),
-                        title=f"{label} (log scale — scroll to zoom, drag to pan)",
-                    ),
-                    y=alt.Y(
-                        "DayNight:N",
-                        title=None,
-                        sort=days,
-                        axis=alt.Axis(labelFontSize=12, labelFontWeight="bold"),
-                    ),
-                )
-                .properties(height=340, title=f"{label} distribution (◆ = mean)")
-                .add_params(hover, zoom),
+                whisker
+                + lo_cap
+                + hi_cap
+                + box
+                + median
+                + mean_dot
+                + median_label
+                + q1_label
+                + q3_label
+                + hit
             )
+            .encode(
+                x=alt.X(
+                    scale=alt.Scale(type="log", domain=[x_min, x_max], nice=True),
+                    axis=alt.Axis(
+                        grid=True,
+                        gridColor=GRID,
+                        gridDash=[2, 2],
+                        tickCount=5,
+                        labelColor=INK,
+                        titleColor=INK,
+                    ),
+                    title=f"{label} (log scale)",
+                ),
+                y=alt.Y(
+                    "DayNight:N",
+                    title="Time of day",
+                    sort=days,
+                    axis=alt.Axis(
+                        labelFontSize=12,
+                        labelFontWeight="bold",
+                        labelColor=INK,
+                        titleColor=INK,
+                    ),
+                ),
+            )
+            .properties(
+                height=260,
+                padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
+                title=alt.Title(f"{label} distribution (diamond = mean)", color=INK),
+            )
+            .add_params(hover, zoom)
         )
-
     return panels
 
 
 @st.cache_data(show_spinner=False)
-def _period_chart_data(
-    frame: pd.DataFrame, day: str, column: str, years: tuple[str, ...], cumulative: bool
+def _period_hist_data(
+    frame: pd.DataFrame, day: str, column: str, years: tuple[str, ...]
 ) -> pd.DataFrame:
-    rows = []
-    if cumulative:
-        for year in years:
-            values = frame.loc[
-                (frame["year"] == year) & (frame["DayNight"] == day), column
-            ].to_numpy()
-            x, y, n = ecdf_points(values)
-            if len(x) == 0:
-                continue
-            rows.append(pd.DataFrame({"year": year, "value": x, "pct": y, "count": n}))
-    else:
-        all_pos = frame.loc[frame["DayNight"] == day, column].to_numpy()
-        all_pos = all_pos[np.isfinite(all_pos) & (all_pos > 0)]
-        if len(all_pos) == 0:
-            return pd.DataFrame()
-        log_min, log_max = np.log10(all_pos.min()), np.log10(all_pos.max())
-        bin_edges = np.logspace(log_min, log_max, 32)
-        bin_centers = np.sqrt(bin_edges[:-1] * bin_edges[1:])
+    all_pos = frame.loc[frame["DayNight"] == day, column].to_numpy()
+    all_pos = all_pos[np.isfinite(all_pos) & (all_pos > 0)]
+    if len(all_pos) == 0:
+        return pd.DataFrame()
+    log_min, log_max = np.log10(all_pos.min()), np.log10(all_pos.max())
+    bin_edges = np.logspace(log_min, log_max, 32)
+    bin_centers = np.sqrt(bin_edges[:-1] * bin_edges[1:])
 
-        for year in years:
-            values = frame.loc[
-                (frame["year"] == year) & (frame["DayNight"] == day), column
-            ].to_numpy()
-            values = values[np.isfinite(values) & (values > 0)]
-            if len(values) == 0:
-                continue
-            counts, _ = np.histogram(values, bins=bin_edges)
-            pct = counts / len(values) * 100
-            rows.append(
-                pd.DataFrame({"year": year, "value": bin_centers, "pct": pct, "count": counts})
+    rows = []
+    for year in years:
+        values = frame.loc[
+            (frame["year"] == year) & (frame["DayNight"] == day), column
+        ].to_numpy()
+        values = values[np.isfinite(values) & (values > 0)]
+        if len(values) == 0:
+            continue
+        counts, _ = np.histogram(values, bins=bin_edges)
+        pct = counts / len(values) * 100
+        rows.append(
+            pd.DataFrame(
+                {"year": year, "value": bin_centers, "pct": pct, "count": counts}
             )
+        )
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
 def period_distribution_charts(
-    frame: pd.DataFrame, measure_label: str, cumulative: bool = False
-) -> list[tuple[str, alt.Chart]]:
+    frame: pd.DataFrame, column: str, measure_label: str
+) -> dict[str, alt.Chart]:
     days = present_daynight(frame)
     years = tuple(year for year in YEAR_ORDER if year in set(frame["year"]))
-    column = next(col for col, lbl in MEASURES if lbl == measure_label)
-    charts: list[tuple[str, alt.Chart]] = []
+    charts: dict[str, alt.Chart] = {}
 
     for day in days:
-        data = _period_chart_data(frame, day, column, years, cumulative)
+        data = _period_hist_data(frame, day, column, years)
         if data.empty:
             continue
 
         legend_sel = alt.selection_point(fields=["year"], bind="legend")
-        nearest = alt.selection_point(
-            nearest=True,
-            on="pointerover",
-            empty=False,
-        )
-
-        y_title = "% of segments ≤ value" if cumulative else "% of segments"
-        y_scale = alt.Scale(domain=[0, 100]) if cumulative else alt.Undefined
+        nearest = alt.selection_point(nearest=True, on="pointerover", empty=False)
+        y_title = "Share of movement segments (%)"
+        y_max = min(100.0, float(data["pct"].max()) * 1.15) if not data.empty else 100.0
 
         base = alt.Chart(data).encode(
             x=alt.X(
                 "value:Q",
                 scale=alt.Scale(type="log", nice=True),
                 title=f"{measure_label} (log scale)",
-                axis=alt.Axis(grid=True, gridColor=GRID, gridDash=[2, 2], tickCount=4),
+                axis=alt.Axis(
+                    grid=True,
+                    gridColor=GRID,
+                    gridDash=[2, 2],
+                    tickCount=4,
+                    labelColor=INK,
+                    titleColor=INK,
+                ),
             ),
             y=alt.Y(
                 "pct:Q",
-                scale=y_scale,
+                stack=None,
+                scale=alt.Scale(domain=[0, y_max]),
                 title=y_title,
-                axis=alt.Axis(grid=True, gridColor=GRID, gridDash=[2, 2]),
+                axis=alt.Axis(
+                    grid=True,
+                    gridColor=GRID,
+                    gridDash=[2, 2],
+                    labelColor=INK,
+                    titleColor=INK,
+                ),
             ),
             color=alt.Color(
                 "year:N",
                 scale=alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years]),
-                title="Release",
+                title="Study year",
             ),
         )
 
-        lines = base.mark_line(strokeWidth=2.5, interpolate="monotone").encode(
+        # Unstacked area (stack=None) prevents 2018 and 2019 shares from summing past 100%.
+        areas = base.mark_area(opacity=0.2, interpolate="linear").encode(
+            opacity=alt.condition(legend_sel, alt.value(0.2), alt.value(0.03)),
+        )
+        lines = base.mark_line(strokeWidth=2.5, interpolate="linear").encode(
             opacity=alt.condition(legend_sel, alt.value(1.0), alt.value(0.2)),
         )
         points = (
@@ -361,78 +385,42 @@ def period_distribution_charts(
             .encode(
                 opacity=alt.condition(nearest, alt.value(1.0), alt.value(0.0)),
                 tooltip=[
-                    alt.Tooltip("year:N", title="Release"),
+                    alt.Tooltip("year:N", title="Study year"),
                     alt.Tooltip("value:Q", title=measure_label, format=".3f"),
                     alt.Tooltip("pct:Q", title=y_title, format=".1f"),
-                    alt.Tooltip(
-                        "count:Q",
-                        title="Positive records" if cumulative else "Segments in bin",
-                        format=",",
-                    ),
+                    alt.Tooltip("count:Q", title="Segments in bin", format=","),
                 ],
             )
             .add_params(nearest)
         )
 
-        layers = lines + points if cumulative else (
-            base.mark_area(opacity=0.2, interpolate="monotone").encode(
-                opacity=alt.condition(legend_sel, alt.value(0.2), alt.value(0.03)),
+        charts[day] = (
+            (areas + lines + points)
+            .properties(
+                height=240,
+                padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
+                title=alt.Title(f"{day}: {measure_label}", color=INK),
             )
-            + lines
-            + points
-        )
-
-        chart = (
-            layers
-            .properties(height=260, title=f"{day} — {measure_label}")
             .add_params(legend_sel)
         )
-        charts.append((day, chart))
 
     return charts
 
 
-def summary_table(frame: pd.DataFrame) -> pd.DataFrame:
-    rows = []
-    for day in present_daynight(frame):
-        part = frame[frame["DayNight"] == day]
-        row = {"Day/night": day, "Segments": len(part)}
-        for column, _ in MEASURES:
-            values = part[column].dropna()
-            row[f"{column} median"] = values.median()
-            row[f"{column} Q1"] = values.quantile(0.25)
-            row[f"{column} Q3"] = values.quantile(0.75)
-        rows.append(row)
-    return pd.DataFrame(rows)
-
-
-def period_table(frame: pd.DataFrame) -> pd.DataFrame:
-    rows = []
-    for (year, day), part in frame.groupby(["year", "DayNight"]):
-        row = {"Study period": year, "Day/night": day, "Segments": len(part)}
-        for column, _ in MEASURES:
-            row[f"{column} median"] = part[column].median()
-        rows.append(row)
-    return pd.DataFrame(rows).sort_values(["Study period", "Day/night"])
-
-
 # --------------------------------------------------------------------------- #
-# Filters — one toolbar above the content, dashboard style
+# Filters: Study period and Day / night only
 # --------------------------------------------------------------------------- #
 tracks = load_tracks()
 
-# --------------------------------------------------------------------------- #
-# Inline filter toolbar (accounts-style)
-# --------------------------------------------------------------------------- #
 with st.container(border=True):
-    filter_cols = st.columns([1.2, 1.2, 1.8], vertical_alignment="bottom")
+    filter_cols = st.columns([1.0, 1.0], vertical_alignment="bottom")
     with filter_cols[0]:
         year_filter = st.segmented_control(
             "Study period",
             ["All", *YEAR_ORDER],
             default="All",
             width="stretch",
-            help="2018 and 2019 are separate releases; participant IDs are not linked across years.",
+            help="2018 and 2019 are separate study years; tracked IDs are not linked across years.",
         )
     with filter_cols[1]:
         period = st.segmented_control(
@@ -441,18 +429,9 @@ with st.container(border=True):
             default="All",
             width="stretch",
         )
-    with filter_cols[2]:
-        selected_measure = st.segmented_control(
-            "Measure",
-            MEASURE_LABELS,
-            default=MEASURE_LABELS[0],
-            width="stretch",
-            key="bento_measure",
-        )
 
 year_filter = year_filter or "All"
 period = period or "All"
-selected_measure = selected_measure or MEASURE_LABELS[0]
 years = YEAR_ORDER if year_filter == "All" else [year_filter]
 
 frame = tracks[tracks["year"].isin(years)]
@@ -463,263 +442,28 @@ if frame.empty:
     st.warning("No records match the current filters.")
     st.stop()
 
-def _kde_violin_df(person_summary: pd.DataFrame, days: list[str], upper: float) -> pd.DataFrame:
-    """Compute normalized pure-numpy Gaussian KDE curves + true medians for each day/night group."""
-    grid = np.linspace(0.0, upper, 120)
-    rows = []
-    for day in days:
-        vals = person_summary.loc[person_summary["DayNight"] == day, "value"].dropna().to_numpy()
-        if len(vals) == 0:
-            continue
-        med = float(np.median(vals))
-        trimmed = vals[vals <= upper]
-        if len(trimmed) < 2:
-            continue
-        std = float(np.std(trimmed))
-        if std <= 0:
-            std = upper * 0.05 if upper > 0 else 1.0
-        bw = max(1.06 * std * (len(trimmed) ** -0.2), upper * 0.015)
-        diffs = (grid[:, None] - trimmed[None, :]) / bw
-        dens = np.exp(-0.5 * diffs * diffs).mean(axis=1)
-        peak = float(dens.max())
-        if peak > 0:
-            dens = dens / peak
-        rows.append(
-            pd.DataFrame(
-                {
-                    "DayNight": day,
-                    "value": grid,
-                    "density": dens,
-                    "median_val": med,
-                    "y_upper": upper,
-                }
-            )
-        )
-    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
-
-
-def _violin_facet_chart(
-    density_df: pd.DataFrame,
-    days: list[str],
-    measure_label: str,
-    title: str,
-    facet_width: int,
-) -> alt.Chart:
-    """Faceted horizontal violin density plot with true median line and label."""
-    y_upper = float(density_df["y_upper"].iloc[0])
-    y_scale = alt.Scale(domain=[0, y_upper], nice=True)
-    y_axis = alt.Axis(grid=True, gridColor=GRID, gridDash=[2, 2], format=".3f")
-    color_scale = alt.Scale(domain=days, range=[DAYNIGHT_COLOR[d] for d in days])
-
-    violin = (
-        alt.Chart()
-        .mark_area(orient="horizontal", opacity=0.78, clip=True)
-        .encode(
-            x=alt.X(
-                "density:Q",
-                stack="center",
-                impute=None,
-                title=None,
-                axis=alt.Axis(labels=False, values=[0], grid=False, ticks=False),
-            ),
-            y=alt.Y(
-                "value:Q",
-                title=f"per-person mean {measure_label}",
-                scale=y_scale,
-                axis=y_axis,
-            ),
-            color=alt.Color("DayNight:N", scale=color_scale, legend=None),
-        )
-    )
-    med_line = (
-        alt.Chart()
-        .mark_rule(color=INK, strokeWidth=2.4)
-        .encode(
-            y=alt.Y("mean(median_val):Q", scale=y_scale),
-            tooltip=[
-                alt.Tooltip("DayNight:N", title="Period"),
-                alt.Tooltip("mean(median_val):Q", title="Median", format=".4f"),
-            ],
-        )
-    )
-    med_label = (
-        alt.Chart()
-        .mark_text(dy=-9, fontSize=11, fontWeight="bold", color=INK)
-        .encode(
-            x=alt.value(facet_width / 2),
-            y=alt.Y("mean(median_val):Q", scale=y_scale),
-            text=alt.Text("mean(median_val):Q", format=".2f"),
-        )
-    )
-    return (
-        alt.layer(violin, med_line, med_label)
-        .properties(width=facet_width, height=260)
-        .facet(
-            data=density_df,
-            column=alt.Column(
-                "DayNight:N",
-                sort=days,
-                header=alt.Header(title=None, labelOrient="bottom", labelColor=INK),
-            ),
-            title=title,
-        )
-        .configure_view(stroke=None)
-        .configure_axis(gridColor=GRID, labelColor=INK, titleColor=INK, domainColor=GRID)
-        .configure_title(color=INK)
-    )
-
-
-def per_person_combined_chart(
-    frame: pd.DataFrame, measure_label: str, facet_width: int = 150
-) -> alt.Chart | None:
-    column = next(col for col, lbl in MEASURES if lbl == measure_label)
-    person_summary = (
-        frame.groupby(["ID", "DayNight"], observed=True, as_index=False)
-        .agg(value=(column, "mean"), segments=("ID", "size"))
-        .dropna(subset=["value"])
-    )
-    if person_summary.empty:
-        return None
-    days = present_daynight(person_summary)
-    upper = float(person_summary["value"].quantile(0.95))
-    upper = upper * 1.1 if upper > 0 else 1.0
-    density_df = _kde_violin_df(person_summary, days=days, upper=upper)
-    if density_df.empty:
-        return None
-    return _violin_facet_chart(
-        density_df,
-        days=days,
-        measure_label=measure_label,
-        title=f"Per-person {measure_label}",
-        facet_width=facet_width,
-    )
-
-
-def paired_day_night_scatter(frame: pd.DataFrame, measure_label: str) -> alt.Chart | None:
-    """Paired Day vs. Night scatter plot (one dot per participant ID, colored by release)."""
-    column = next(col for col, lbl in MEASURES if lbl == measure_label)
-    grouped = (
-        frame.groupby(["ID", "year", "DayNight"], observed=True, as_index=False)
-        .agg(value=(column, "mean"))
-        .dropna(subset=["value"])
-    )
-    if grouped.empty or not {"Day", "Night"}.issubset(set(grouped["DayNight"].unique())):
-        return None
-    paired = (
-        grouped.pivot_table(index=["ID", "year"], columns="DayNight", values="value", aggfunc="mean")
-        .dropna(subset=["Day", "Night"])
-        .reset_index()
-    )
-    if paired.empty:
-        return None
-
-    pct_higher_night = (paired["Night"] > paired["Day"]).mean() * 100
-    paired["ratio"] = paired["Night"] / paired["Day"].replace(0, np.nan)
-
-    max_vals = np.maximum(paired["Day"].to_numpy(), paired["Night"].to_numpy())
-    upper = float(np.quantile(max_vals, 0.95))
-    upper = upper * 1.08 if upper > 0 else 1.0
-    plot_df = paired[(paired["Day"] <= upper) & (paired["Night"] <= upper)].copy()
-    if plot_df.empty:
-        return None
-
-    years = [y for y in YEAR_ORDER if y in set(plot_df["year"])]
-    legend_sel = alt.selection_point(fields=["year"], bind="legend")
-    hover = alt.selection_point(on="pointerover", fields=["ID", "year"], empty=True)
-    zoom = alt.selection_interval(bind="scales")
-
-    diag_df = pd.DataFrame({"x": [0.0, upper], "y": [0.0, upper]})
-    diagonal = (
-        alt.Chart(diag_df)
-        .mark_line(strokeDash=[5, 4], color=INK2, strokeWidth=1.4)
-        .encode(
-            x=alt.X("x:Q", scale=alt.Scale(domain=[0, upper])),
-            y=alt.Y("y:Q", scale=alt.Scale(domain=[0, upper])),
-        )
-    )
-
-    dots = (
-        alt.Chart(plot_df)
-        .mark_circle(size=55)
-        .encode(
-            x=alt.X(
-                "Day:Q",
-                title=f"Day mean {measure_label}",
-                scale=alt.Scale(domain=[0, upper], nice=True),
-                axis=alt.Axis(grid=True, gridColor=GRID, gridDash=[2, 2], format=".3f"),
-            ),
-            y=alt.Y(
-                "Night:Q",
-                title=f"Night mean {measure_label}",
-                scale=alt.Scale(domain=[0, upper], nice=True),
-                axis=alt.Axis(grid=True, gridColor=GRID, gridDash=[2, 2], format=".3f"),
-            ),
-            color=alt.Color(
-                "year:N",
-                scale=alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years]),
-                title="Release",
-            ),
-            opacity=alt.condition(legend_sel, alt.value(0.65), alt.value(0.08)),
-            size=alt.condition(hover, alt.value(110), alt.value(55)),
-            tooltip=[
-                alt.Tooltip("ID:N", title="Participant"),
-                alt.Tooltip("year:N", title="Release"),
-                alt.Tooltip("Day:Q", title=f"Day mean ({measure_label})", format=".4f"),
-                alt.Tooltip("Night:Q", title=f"Night mean ({measure_label})", format=".4f"),
-                alt.Tooltip("ratio:Q", title="Night / Day ratio", format=".2f"),
-            ],
-        )
-        .add_params(legend_sel, hover, zoom)
-    )
-
-    return (
-        (diagonal + dots)
-        .properties(
-            height=260,
-            title=f"Paired Day vs. Night — {pct_higher_night:.0f}% higher at night (n={len(paired):,})",
-        )
-    )
-
-
 # --------------------------------------------------------------------------- #
-# Bento grid — all plots on a single page
+# Charts: segment counts + distributions for all three measures
 # --------------------------------------------------------------------------- #
-box_charts = dict(distribution_charts(frame))
-non_cum_charts = dict(period_distribution_charts(frame, selected_measure, cumulative=False))
-
-row1_left, row1_right = st.columns([1.05, 1.35])
-with row1_left:
-    with st.container(border=True):
-        st.altair_chart(counts_chart(frame), width="stretch")
-with row1_right:
-    with st.container(border=True):
-        if selected_measure in box_charts:
-            st.altair_chart(box_charts[selected_measure], width="stretch")
-        else:
-            st.info(f"No positive records for {selected_measure}.")
-
 days = present_daynight(frame)
+box_charts = distribution_charts(frame)
 
-if any(day in non_cum_charts for day in days):
-    dist_cols = st.columns(len(days))
-    for col_ui, day in zip(dist_cols, days):
-        if day in non_cum_charts:
-            with col_ui:
-                with st.container(border=True):
-                    st.altair_chart(non_cum_charts[day], width="stretch")
+with st.container(border=True):
+    st.altair_chart(counts_chart(frame), width="stretch")
 
-row3_left, row3_right = st.columns([1.0, 1.25])
-with row3_left:
-    combined = per_person_combined_chart(frame, selected_measure, facet_width=130)
-    with st.container(border=True):
-        if combined is not None:
-            st.altair_chart(combined, width="stretch")
-        else:
-            st.info(f"No per-person records for {selected_measure}.")
-with row3_right:
-    scatter = paired_day_night_scatter(frame, selected_measure)
-    with st.container(border=True):
-        if scatter is not None:
-            st.altair_chart(scatter, width="stretch")
-        else:
-            st.info("Select 'All' under Day / night to compare paired Day vs. Night averages.")
+for column, label in MEASURES:
+    st.subheader(label)
+    if label in box_charts:
+        with st.container(border=True):
+            st.altair_chart(box_charts[label], width="stretch")
+    else:
+        st.info(f"No positive records for {label}.")
+
+    period_charts = period_distribution_charts(frame, column, label)
+    if any(day in period_charts for day in days):
+        dist_cols = st.columns(len(days))
+        for col_ui, day in zip(dist_cols, days):
+            if day in period_charts:
+                with col_ui:
+                    with st.container(border=True):
+                        st.altair_chart(period_charts[day], width="stretch")

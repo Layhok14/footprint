@@ -13,7 +13,7 @@ def page_header(objective: str, title: str, question: str) -> None:
 
 def caveat() -> None:
     st.caption(
-        "Unit of analysis: each row is one processed movement segment — "
+        "Unit of analysis: each row is one processed movement segment, "
         "not a person, not a trip, and not a raw GPS fix."
     )
 
