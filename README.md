@@ -1,92 +1,96 @@
-# Project: Analyze the movement and association to exposure of diseases for ppl at the rural areas.
+# Footprints: Human Movement in Rural Mondulkiri, Cambodia
 
-## Prerequsites:
-- `uv`
+An exploratory data analysis project examining processed GPS movement tracks from Kaev Seima district, Mondulkiri, Cambodia (2018 rainy season and 2019 dry season). The project analyzes movement patterns across time of day, land-use categories, tracked IDs, and data quality.
 
-## Quick Start:
-After cloning this repo:
-### 1. Create a virtual environment and sync dependancies:
-    ```bash
-    uv sync
-    ```
-### 2. Activate the environment (optional if you do 2nd way in step 3)[go-to-step3](#3-run-jupyterlab):
-- Windows(CMD):
-    ```bash
-    .\.venv\Scripts\Activate.bat
-    ```
-- Mac/Linux:
-    ```bash
-    source .venv/bin/activate
-    ```
-### 3. Run jupyterlab
-- **1st way**: if you already activate virtual environment:
-    ```bash
-      jupyter lab
-    ```
-- **2nd way**: if you don't want to activate virtual environment:
-    ```bash
-    uv run jupyter lab
-    ```
-## Dashboard (Streamlit)
-The project dashboard is a multipage Streamlit app in [`dashboard/`](./dashboard).
-It needs the datasets (see [Datasets setup](#datasets-setup-one-time) below).
+Each row in the movement track files represents one processed movement segment, not a person, a full trip, or a raw GPS point. This dashboard describes recorded movement and data quality; it does not estimate disease risk.
 
-1. Sync dependencies (adds Streamlit to the environment):
-    ```bash
-    uv sync
-    ```
-2. Run the app from the repository root:
-    ```bash
-    uv run streamlit run dashboard/app.py
-    ```
-3. Open the URL Streamlit prints (usually http://localhost:8501).
+## Prerequisites
 
-Pages:
-- **Home** — project context and dataset inventory.
-- **Objective 1** — day/night mobility.
-- **Objective 2** — land use and spatial distribution.
-- **Objective 3** — participant profiles.
-- **Objective 4** — data quality and completeness.
+- [uv](https://docs.astral.sh/uv/) for Python environment and dependency management.
 
-On the Objective 2 page, study period and day/night filter all seven tabs.
-Compare segment, hour and distance shares, then select a bar to focus the map.
-Switch between bubbles and grid cells to explore recorded activity. The map
-hides cells with fewer than five contributing year × ID pairs. Findings explains
-coverage, participant differences and uncertainty in consecutive land-use labels.
+## Quick start
 
-See the [Objective 2 analysis and checks](next_improvment_dashboard.md) and
-[reproducible notebook](src/objective2.ipynb).
+1. Clone the repository and sync dependencies:
+   ```bash
+   uv sync
+   ```
+2. Download and extract the datasets (see [Dataset setup](#dataset-setup)).
+3. Run the Jupyter notebooks or the Streamlit dashboard below.
 
-If `datasets/` is missing or incomplete, the app shows the setup instructions instead of failing.
+## Running the Jupyter notebooks
 
-## Important Guides
-- If possible, use `uv` as package manager. It makes life much easier.
- Use one notebook == one objective.
- **The full datasets are shared via cloud storage (see Datasets setup below), not committed to GitHub.**
-- If your use your global environment, and have problem, solve it yourself. **Don't change dependencies version in [pyproject.toml](./pyproject.toml). It is your problem, don't solve it make others suffer from that problem that should never exist in the first place.** You know that's why I document and write this for you in the first place.
-- Use the [TASKS.md](TASKS.md) to look at task that is open for help and urgent, not limited to any member.
-- Hidden files or confidential please put in `.gitignore`.
-- Pass all references to the references section.
+Run JupyterLab directly with `uv`:
 
-## Datasets setup (one-time)
-The full datasets are too large for GitHub and are shared via cloud storage.
-1. Create the `datasets/` folder (if it does not exist):
+```bash
+uv run jupyter lab
+```
+
+Or activate the virtual environment first:
+
+- **macOS / Linux:**
+  ```bash
+  source .venv/bin/activate
+  jupyter lab
+  ```
+- **Windows (CMD):**
+  ```bat
+  .\.venv\Scripts\Activate.bat
+  jupyter lab
+  ```
+
+## Running the Streamlit dashboard
+
+The multipage dashboard lives in [`dashboard/`](./dashboard). From the repository root, run:
+
+```bash
+uv run streamlit run dashboard/app.py
+```
+
+Open the local URL printed by Streamlit (by default `http://localhost:8501`). If `datasets/` is missing or incomplete, the app displays setup instructions instead of failing.
+
+### Dashboard pages
+
+| Page | Focus |
+|---|---|
+| **Home** | Dataset background, 2018 vs. 2019 summary, overview totals, segment count charts, and key terms. |
+| **Objective 1: Day and night mobility** | Segment counts, duration, distance, and speed compared between day and night across study years. |
+| **Objective 2: Land-use map** | Spatial distribution of movement and comparisons of segment, hour, and distance shares across land-use categories (cells with fewer than five contributing tracked IDs are hidden on the map). |
+| **Objective 3: Participant profiles** | Tracked ID distributions and how uneven recording time affects comparisons. |
+| **Objective 4: Data quality** | Static GPS positional accuracy, recording coverage gaps, and follow-up questionnaire summaries. |
+
+For Objective 2 details and verification steps, see [next_improvment_dashboard.md](./next_improvment_dashboard.md) and [src/objective2.ipynb](./src/objective2.ipynb).
+
+## Dataset setup
+
+The full datasets are excluded from Git due to file size and must be downloaded once from cloud storage:
+
+1. Create the `datasets/` directory if it does not exist:
    ```bash
    mkdir datasets
    ```
-2. Download the dataset zip from:
-   https://cadtedu-my.sharepoint.com/:f:/g/personal/layhok_leng_student_cadt_edu_kh/IgBHhhzjpMe-S55oqXV6-EG1Aefc9EBQSCIcFq4OhGsyh3M?e=SBrHaa
-3. Unzip the contents into `datasets/`:
+2. Download the dataset archive from [SharePoint](https://cadtedu-my.sharepoint.com/:f:/g/personal/layhok_leng_student_cadt_edu_kh/IgBHhhzjpMe-S55oqXV6-EG1Aefc9EBQSCIcFq4OhGsyh3M?e=SBrHaa).
+3. Extract the archive into `datasets/`:
    ```bash
    unzip <downloaded-file>.zip -d datasets
    ```
-   After extraction, `datasets/` should contain the CSV files and the `appendix/` folder.
+
+After extraction, `datasets/` should contain the CSV track files and the `appendix/` folder.
+
+## Repository conventions
+
+- Use `uv` and the committed virtual environment. Do not modify dependency versions in [pyproject.toml](./pyproject.toml) to work around local environment issues.
+- Keep one notebook per objective under `src/`.
+- Follow [design.md](./design.md) for dashboard palette, controls, axis labels, table formatting, and writing rules.
+- Keep local, hidden, or sensitive files out of Git by listing them in `.gitignore`.
+- Add all external citations to the [References](#references) section below.
 
 ## References
-- Dataset for the project:[link](https://figshare.com/articles/dataset/Metadata_GPS_follow-up_Mondulkiri_Cambodia_2018-2019/19538020/1)
-- Research papers using the dataset: [link](https://pmc.ncbi.nlm.nih.gov/articles/PMC9106150/)
 
-## Further Read:
-- Some guidance on the dataset:
-    - [datasets_description.md](./docs/datasets_description.md)
-    - [datasets_guides.md](./docs/datasets_guides.md).
+- **Dataset (Figshare):** [Metadata GPS follow-up, Mondulkiri, Cambodia (2018 to 2019)](https://figshare.com/articles/dataset/Metadata_GPS_follow-up_Mondulkiri_Cambodia_2018-2019/19538020/1)
+- **Source paper (PLOS ONE):** [Pepey et al. (2022), PMC9106150](https://pmc.ncbi.nlm.nih.gov/articles/PMC9106150/)
+
+## Further reading
+
+- [Dataset description](./docs/datasets_description.md)
+- [Dataset guides](./docs/datasets_guides.md)
+- [Dashboard design guide](./design.md)
