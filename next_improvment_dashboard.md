@@ -30,11 +30,20 @@ Land use category ■ ■ ■ ■ ■
 
 Naming follows one pattern: **Land use category** on the key, filter and y axes, and **Travel** on the box plots, so speed is the person's, not the device's. Tick labels and axis titles use 14 px, chart titles 17 px.
 
-### Sizing and caching
+### Sizing
 
-The two chart rows share the height left after the title, filter row and key (`100vh - 292px`), half each, using keyed containers sized with `flex-basis`. The map frame is sized the same way, and `_FitToFrame` resizes Leaflet to it. The charts use `theme=None` so Streamlit's chart theme adds no padding. Screenshots at 1366 × 682, 1440 × 734 and 1920 × 874 px of visible area fit without scrolling.
+The two chart rows share the height left after the title, filter row and key (`100vh - 292px`), half each, using keyed containers sized with `flex-basis`. The map frame and its wrapper are sized the same way (the wrapper uses `flex-basis`, so `height` alone does not work). The charts use `theme=None` so Streamlit's chart theme adds no padding. Screenshots at 1366 × 682, 1440 × 734 and 1920 × 874 px of visible area fit without scrolling, in day and night mode.
 
-Data loading and every aggregation are cached (`load_records`, `land_use_shares`, `map_cells`, `box_stats`).
+### Speed and caching
+
+- Data loading and every aggregation are cached (`load_records`, `land_use_shares`, `map_cells`, `box_stats`).
+- The map is a finished HTML page cached per filter choice (`map_html`) and shown with `st.iframe`. Cells are drawn by one script loop over a compact data array (`_CellLayers`), so the page is 128 KB instead of 1.1 MB. When the map has not changed, the browser keeps it as it is.
+- On the first visit, `warm_caches` pre-computes all 9 Study period × Day / night choices in a background thread, once per server.
+- Measured in a browser, a filter click went from 1.1–2.4 s to about 0.4 s.
+
+### Night mode
+
+The page calls the shared `sidebar_status()` from `lib/ui.py`, so it has the same Night mode switch as the other pages. Chart inks switch to `#fafafa`, `#b0b8c4` and `#30363d`, and the basemap is dimmed so the cell colours stand out.
 
 ### Colour
 

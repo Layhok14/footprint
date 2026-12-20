@@ -10,6 +10,8 @@ so a filter never repaints a category.
 from __future__ import annotations
 
 from html import escape
+import json
+import threading
 
 import altair as alt
 import folium
@@ -17,9 +19,10 @@ from branca.element import MacroElement
 from jinja2 import Template
 import pandas as pd
 import streamlit as st
-from streamlit_folium import st_folium
+from streamlit.runtime.scriptrunner import add_script_run_ctx, get_script_run_ctx
 
-from .land_use import ALL_LAND_USES, CELL_DEGREES, MIN_PARTICIPANTS, color_of, load_records, map_cells
+from .land_use import (ALL_LAND_USES, CELL_DEGREES, MIN_PARTICIPANTS, color_of, land_use_shares,
+                       load_records, map_cells)
 from .movement_distributions import UNITS, _profiles
 
 # Display names. "Unclassified (0)" is LU code 0 (no land-use class), not a count of zero.
@@ -60,7 +63,7 @@ def name(label: str) -> str:
 def tokens() -> dict[str, str]:
     """Text and grid inks from the Objective 1 page, including its night mode."""
     if st.session_state.get("night_mode"):
-        return {"ink": "#fafafa", "ink2": "#b0b8c4", "grid": "#30363d", "surface": "#161b22"}
+        return {"ink": "#fafafa", "ink2": "#b0b8c4", "grid": "#30363d", "surface": "#0e1117"}
     return {"ink": "#191919", "ink2": "#666666", "grid": "#e6e6e6", "surface": "#ffffff"}
 
 
@@ -169,14 +172,13 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
 
 
 class _FitToFrame(MacroElement):
-    """Re-fit the fixed extent once the map has its final size (st_folium exposes ``window.map``)."""
+    """Fill the frame and re-fit the fixed extent whenever the frame is resized."""
 
     _template = Template("""{% macro script(this, kwargs) %}
         (function () {
+            var map = {{ this._parent.get_name() }};
             var bounds = [[{{ this.south }}, {{ this.west }}], [{{ this.north }}, {{ this.east }}]];
             function fitFrame() {
-                var map = window.map;
-                if (!map) { return setTimeout(fitFrame, 50); }
                 map.getContainer().style.height = window.innerHeight + "px";
                 map.invalidateSize();
                 map.fitBounds(bounds, {padding: [12, 12]});
@@ -190,6 +192,41 @@ class _FitToFrame(MacroElement):
         super().__init__()
         self._name = "FitToFrame"
         self.south, self.west, self.north, self.east = south, west, north, east
+
+
+class _CellLayers(MacroElement):
+    """Grid cells and bubbles drawn by one loop over compact data.
+
+    Writing ~1,200 shapes as separate folium objects made a 1.1 MB page that the
+    browser rebuilt on every filter click; one data array keeps it small.
+    Each row: [lat, lon, colour, bubble radius, tooltip HTML].
+    """
+
+    _template = Template("""{% macro script(this, kwargs) %}
+        (function () {
+            var map = {{ this._parent.get_name() }};
+            var rows = {{ this.rows }}, half = {{ this.half }};
+            var canvas = L.canvas(), grid = L.featureGroup(), bubbles = L.featureGroup();
+            rows.forEach(function (r) {
+                L.rectangle([[r[0] - half, r[1] - half], [r[0] + half, r[1] + half]],
+                    {renderer: canvas, color: r[2], weight: 0.8, opacity: 0.8, fillColor: r[2], fillOpacity: 0.35})
+                    .bindTooltip(r[4], {sticky: true}).addTo(grid);
+                L.circleMarker([r[0], r[1]],
+                    {renderer: canvas, radius: r[3], color: "#ffffff", weight: 1, fillColor: r[2], fillOpacity: 0.85})
+                    .bindTooltip(r[4], {sticky: true}).addTo(bubbles);
+            });
+            grid.addTo(map);
+            bubbles.addTo(map);
+            L.control.layers(null, {"Grid cells (land use category)": grid, "Bubbles (hours per cell)": bubbles},
+                             {collapsed: true, position: "topright"}).addTo(map);
+        })();
+    {% endmacro %}""")
+
+    def __init__(self, rows: list, half: float) -> None:
+        super().__init__()
+        self._name = "CellLayers"
+        self.rows = json.dumps(rows).replace("</", "<\\/")
+        self.half = half
 
 
 def _map_key_html() -> str:
@@ -209,51 +246,75 @@ def _map_key_html() -> str:
             f'<b style="white-space:nowrap">Hours per cell</b>{rows}</div>')
 
 
-def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 300) -> None:
-    """Grid + bubble: each privacy-safe cell is shaded and carries a bubble sized by hours."""
-    t = tokens()
-    st.markdown(f'<div style="text-align:center;font-size:17px;font-weight:700;color:{t["ink"]};'
-                f'margin:0 0 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
+@st.cache_data(show_spinner=False, max_entries=64)
+def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple[str, ...],
+             night: bool = False) -> str | None:
+    """Finished map page for one filter choice, cached so a repeat choice costs nothing."""
     records = load_records()
     cells, _ = map_cells(periods, day_night, ALL_LAND_USES, MIN_PARTICIPANTS)
     if not cells.empty:
         cells = cells.loc[cells["land_use"].isin(labels)]
     if cells.empty:
-        st.info("No map cells have at least five contributing IDs for this selection.")
-        return
+        return None
     # One map extent for every filter so places stay put when filters change.
     full, _ = map_cells(tuple(records["period"].cat.categories), tuple(records["day_night"].cat.categories),
                         ALL_LAND_USES, MIN_PARTICIPANTS)
     south, north = float(full.latitude.min()), float(full.latitude.max())
     west, east = float(full.longitude.min()), float(full.longitude.max())
     view = folium.Map(location=((south + north) / 2, (west + east) / 2), tiles=None,
-                      min_zoom=9, max_zoom=16, zoom_start=11, scroll_wheel_zoom=False,
-                      prefer_canvas=True, control_scale=True)
+                      min_zoom=9, max_zoom=16, zoom_start=11, scroll_wheel_zoom=False, control_scale=True,
+                      zoom_snap=0.25, zoom_delta=0.5)  # quarter steps let the data fill a small frame
     folium.TileLayer("OpenStreetMap", control=False).add_to(view)
+    if night:
+        # Dim the light basemap so it sits on the dark page; the cell colours stay as they are.
+        view.get_root().header.add_child(folium.Element(
+            "<style>.leaflet-tile-pane{filter:brightness(.6) contrast(1.1) saturate(.8)}"
+            "body{background:#0e1117}</style>"))
     view.fit_bounds([[south, west], [north, east]], padding=(12, 12))
-    view.add_child(_FitToFrame(south, west, north, east))
-    half = CELL_DEGREES / 2
-    grid = folium.FeatureGroup(name="Grid cells (land use category)")
-    bubbles = folium.FeatureGroup(name="Bubbles (hours per cell)")
+    rows = []
     for cell in cells.sort_values("hours", ascending=False).to_dict("records"):
-        colour = color_of(cell["land_use"])
         tip = (f"<b>{escape(name(cell['land_use']))}</b> · {cell['share_pct']:.1f}% of hours in this cell<br>"
                f"{cell['hours']:,.1f} h · {cell['km']:,.1f} km · {cell['records']:,} segments · "
                f"{cell['participants']:,} IDs<br>{escape(cell['breakdown'])}")
-        lat, lon = cell["latitude"], cell["longitude"]
-        folium.Rectangle(bounds=[[lat - half, lon - half], [lat + half, lon + half]], color=colour, weight=.8,
-                         opacity=.8, fill=True, fill_color=colour, fill_opacity=.35,
-                         tooltip=folium.Tooltip(tip, sticky=True)).add_to(grid)
         band = sum(cell["hours"] >= cut for cut in HOUR_CUTS)
-        folium.CircleMarker(location=[lat, lon], radius=RADII[band], color="#ffffff", weight=1, fill=True,
-                            fill_color=colour, fill_opacity=.85, tooltip=folium.Tooltip(tip, sticky=True)).add_to(bubbles)
-    # Both layers start on; the control in the top-right corner turns either off.
-    grid.add_to(view)
-    bubbles.add_to(view)
-    folium.LayerControl(collapsed=True, position="topright").add_to(view)
+        rows.append([round(cell["latitude"], 5), round(cell["longitude"], 5), color_of(cell["land_use"]),
+                     RADII[band], tip])
+    view.add_child(_CellLayers(rows, CELL_DEGREES / 2))
+    view.add_child(_FitToFrame(south, west, north, east))
+    return view.get_root().render()
+
+
+def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 300) -> None:
+    """Grid + bubble: each privacy-safe cell is shaded and carries a bubble sized by hours."""
+    t = tokens()
+    st.markdown(f'<div style="text-align:center;font-size:17px;font-weight:700;color:{t["ink"]};'
+                f'margin:0 0 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
+    html = map_html(periods, day_night, tuple(labels), bool(st.session_state.get("night_mode")))
+    if html is None:
+        st.info("No map cells have at least five contributing IDs for this selection.")
+        return
     map_col, key_col = st.columns([5, 1], gap="small", vertical_alignment="center")
     with map_col:
-        st_folium(view, key=f"lu_map_{periods}_{day_night}_{tuple(labels)}", height=height, width=None,
-                  returned_objects=[])
+        # A plain HTML frame: when the cached page is unchanged, the browser keeps the map as it is.
+        st.iframe(html, height=height, alt="Map of movement clusters by land use category.")
     with key_col:
         st.markdown(_map_key_html(), unsafe_allow_html=True)
+
+
+def _warm(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> None:
+    """Fill the caches for every Study period × Day / night choice (all categories)."""
+    for periods in [periods_all, *((p,) for p in periods_all)]:
+        for day_night in [days_all, *((d,) for d in days_all)]:
+            land_use_shares(periods, day_night)
+            for measure in BOX_AXES:
+                box_stats(periods, day_night, measure)
+            map_html(periods, day_night, labels)
+
+
+@st.cache_resource(show_spinner=False)
+def warm_caches(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> threading.Thread:
+    """Start the cache warm-up once per server, in the background, so the page is not held up."""
+    thread = threading.Thread(target=_warm, args=(periods_all, days_all, labels), daemon=True)
+    add_script_run_ctx(thread, get_script_run_ctx())
+    thread.start()
+    return thread

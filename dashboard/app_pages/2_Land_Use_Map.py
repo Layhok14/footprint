@@ -8,10 +8,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import streamlit as st
 
 from lib.data import DATA_DIR, TRACK_FILES
-from lib.land_dashboard import BOX_AXES, CATEGORY, box_plot, legend, name, render_map, share_bar, tokens
+from lib.land_dashboard import BOX_AXES, CATEGORY, box_plot, legend, name, render_map, share_bar, tokens, warm_caches
 from lib.land_use import MEASURES, land_use_shares, load_records
+from lib.ui import sidebar_status
 
 st.set_page_config(page_title="Objective 2 · Land use", page_icon=":material/map:", layout="wide")
+sidebar_status()  # shared Night mode switch, same as the other pages
 # One fixed screen: the two chart rows share the height left after the header,
 # filters and colour key (100vh - 292px), half each.
 ROW = "calc((100vh - 292px) * 0.5)"
@@ -24,6 +26,9 @@ st.markdown(f"""<style>
 .st-key-lu_share > div, .st-key-lu_box_0 > div, .st-key-lu_box_1 > div, .st-key-lu_box_2 > div
     {{flex: 1 1 0 !important; min-height: 0 !important;}}
 .st-key-lu_map iframe {{height: calc({ROW} - 26px) !important;}}
+/* The map frame's wrapper is sized by flex-basis, so set that rather than height. */
+.st-key-lu_map [data-testid="stElementContainer"]:has(> iframe)
+    {{flex: 0 0 calc({ROW} - 26px) !important; height: calc({ROW} - 26px) !important;}}
 </style>""", unsafe_allow_html=True)
 
 missing = [file for file in TRACK_FILES if not (DATA_DIR / file).exists()]
@@ -87,3 +92,8 @@ for i, (panel, measure) in enumerate(zip(st.columns(3, gap="small"), BOX_AXES)):
         else:
             st.altair_chart(chart, width="stretch", height="stretch", theme=None,
                             alt=f"Box plot of {BOX_AXES[measure].lower()} by land use category.")
+
+# After the first view is drawn, pre-compute every other filter choice in the background,
+# so later clicks are served from the cache.
+warm_caches(tuple(str(p) for p in records.period.cat.categories),
+            tuple(sorted(str(d) for d in records.day_night.unique())), tuple(present))
