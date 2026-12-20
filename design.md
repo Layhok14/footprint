@@ -9,7 +9,8 @@ Rules for keeping every page in the Footprints dashboard clear, consistent, and 
 - **No cards inside cards.** Never put bordered boxes inside another bordered container.
 - **No visual clutter.** No emojis in headings or icons, no colored top or left border strips, no ALL-CAPS kickers above headings, and no divider line between every paragraph.
 - **Equal heights, single-line numbers.** Summary KPI boxes in a row must share one fixed height, and their main numbers must stay on one line (`white-space: nowrap`, `font-variant-numeric: tabular-nums`).
-- **Wrap table text.** Use HTML tables (not `st.dataframe`) for glossary or text-heavy tables so sentences wrap cleanly without getting cut off on the right.
+- **Wrap table text.** Use plain HTML tables (not `st.dataframe`) for glossary or text-heavy tables so sentences wrap cleanly without getting cut off on the right.
+- **Keep tables visible and unboxed.** Do not hide tables inside `st.expander` or wrap them in bordered box containers (like `.table-wrap`). Place each table directly under a clear section heading using horizontal rules only.
 
 ## Writing rules
 
