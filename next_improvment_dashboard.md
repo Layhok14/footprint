@@ -8,41 +8,33 @@ The same journey can produce many intervals. Logging frequency changes row count
 
 ## Page design
 
-The page lives in [dashboard/app_pages/2_Land_Use_Map.py](dashboard/app_pages/2_Land_Use_Map.py), and its charts are in [dashboard/lib/land_dashboard.py](dashboard/lib/land_dashboard.py). It is a single BI-style screen with no tabs and no scrolling, following the team feedback:
-
-- Keep only two controls: **Study period** (All, 2018, 2019) and **Day / night** (All, Day, Night). Both apply to every chart. There is no reset button, map control, measure toggle, drop-down or expander.
-- Show one horizontal stacked bar and one map side by side, with the three box plots in one row underneath both.
-- Keep text to chart titles, axis titles and one legend line. Exact values are in the tooltips.
-- Use the Objective 1 page as the colour baseline.
+The page lives in [dashboard/app_pages/2_Land_Use_Map.py](dashboard/app_pages/2_Land_Use_Map.py), and its charts are in [dashboard/lib/land_dashboard.py](dashboard/lib/land_dashboard.py). It is one fixed BI screen with no tabs and no scrolling. It follows the team feedback and the review on PR #8. There are no overview or KPI boxes; totals belong on the Home page. The parts that would force scrolling (full-row map, two charts per row, Sankey, insights box) are left out.
 
 ```
-┌ Title ───────────────────────────── [All|2018|2019]   [All|Day|Night] ┐
-│ [Segments]   [Year × ID pairs]   [Recorded hours]   [Recorded distance] │
-│ Land use ■ ■ ■ ■ ■                          Box plots: key on the right │
-│ ┌ Stacked bar ───────────┐  ┌ Map ─────────────────────────────────┐ │
-│ └────────────────────────┘  └──────────────────────────────────────┘ │
-│ ┌ Duration ─────┐ ┌ Distance ────┐ ┌ Speed ───────┐                   │
-└──────────────────────────────────────────────────────────────────────┘
+Objective 2
+Visualize the spatial distribution of recorded movement …
+┌ [All|2018|2019]   [All|Day|Night]   (Built-up areas)(Fields)(Forest)(Plantations)(Unclassified) ┐
+Land use category ■ ■ ■ ■ ■
+┌ Focus measure share ───┐ ┌ Movement clusters map ──── key ┐
+┌ Travel duration ┐ ┌ Travel distance ┐ ┌ Travel speed ┐
 ```
 
 | Block | What it shows | How to read it |
 |---|---|---|
-| Title row | Page title and the two filters | The filters have no visible labels because their options name themselves. Every number and chart follows them. |
-| KPI strip | Segments, year × ID pairs, recorded hours, recorded distance | Hover a tile for its definition. IDs are counted separately in each study period. |
-| Legend line | One land-use legend for all charts, plus the box-plot key | Each land use keeps the same colour on every chart and under every filter. |
-| Stacked bar (left) | Each land use's share of segments, recorded time and distance | Each bar sums to 100% of its own measure. Labels appear inside segments of at least 7%. |
-| Map (right) | One bubble per 0.005° cell with at least 5 contributing IDs | Colour shows the land use with the most hours in the cell. Size shows recorded hours in fixed bands: <1, 1–10, 10–100, 100–1,000 and ≥1,000 h. The size key is a vertical list to the right of the map, so it never covers bubbles. Hover a bubble to see its breakdown. |
-| Three box plots (bottom) | Segment duration (minutes), distance (metres) and speed (km/h) by land use | The box spans P25–P75 and the whiskers reach P5 and P95. The dark line and the number after each whisker give the median, with its unit and two decimals on all three charts. Only the first panel prints land-use names, because all three share the same row order. Each x-axis ends just past the largest P95. |
+| Title | **Objective 2**, with the objective statement under it in black | The filters are not on the title line. |
+| Filter row | Study period, Day / night, Land use category | One row under the title, at the top of the chart section. All three apply to every chart. Labels are hidden because the options name themselves. The left sidebar holds only the page links. |
+| Colour key | One key for all charts | "Unclassified" is LU code 0 (no class), not a count of zero. The dataset guide asks for it to be included. |
+| Focus measure share by land use category | 100% stacked bars of segments (count), time (h) and distance (km) | Each bar sums to 100% within the selected categories. A stacked bar is used instead of three pies because all measures share one 0–100% axis. |
+| Distribution of movement clusters by land use category | Grid + bubble map of 0.005° cells (≈ 0.55 km) with at least 5 IDs | Cells are shaded by the category with most hours; bubbles are sized by hours. The layer button turns grid or bubbles off. The key is to the right. |
+| Travel duration / distance / speed per segment | Box plots in min, m and km/h | Box = 25th–75th percentile, dark line = median, whiskers = 5th–95th percentile (shown in the tooltip). Every plot names the categories on its y axis. No median numbers are printed, because they read as upper bounds. |
 
-Every chart has a short centred title that names what it shows by land use: **Time and distance share by land use**, **Where movement clusters by land use**, and **Duration**, **Distance** and **Speed by land use**. Units follow one pattern. The stacked-bar rows read Segments (count), Time (hours) and Distance (km). The box-plot axes read "Duration per segment (min)", "Distance per segment (m)" and "Speed per segment (km/h)". The y axes are titled "Measure" on the stacked bar and "Land use" on the first box plot; the other two box plots share its rows, so they show no y labels. Tick labels use 13 px, axis titles 14 px and chart titles 16 px.
+Naming follows one pattern: **Land use category** on the key, filter and y axes, and **Travel** on the box plots, so speed is the person's, not the device's. Tick labels and axis titles use 14 px, chart titles 17 px.
 
-### Sizing
+### Sizing and caching
 
-The charts grow with the browser window, and the page uses the full width with small side margins. CSS in the page splits the height left after the header, KPIs and legend (`100vh - 270px`) evenly between the top row and the box plots. The bar and box charts use `height="stretch"` inside keyed containers (`lu_share`, `lu_box_0`–`lu_box_2`). Streamlit lays these out with flexbox, so the CSS sets `flex-basis` rather than `height`. The charts use `theme=None` so that Streamlit's chart theme does not add extra padding.
+The two chart rows share the height left after the title, filter row and key (`100vh - 292px`), half each, using keyed containers sized with `flex-basis`. The map frame is sized the same way, and `_FitToFrame` resizes Leaflet to it. The charts use `theme=None` so Streamlit's chart theme adds no padding. Screenshots at 1366 × 682, 1440 × 734 and 1920 × 874 px of visible area fit without scrolling.
 
-The map frame (`lu_map`) is sized the same way. st_folium gives Leaflet a fixed pixel height, so a small `_FitToFrame` element in `lib/land_dashboard.py` resizes the map to its frame and re-fits the fixed extent. This keeps the OpenStreetMap credit visible. st_folium only runs scripts attached to the map's children, which is why the code is a map child.
-
-Screenshots at 1366 × 682, 1440 × 734 and 1920 × 874 px of visible area fit without scrolling.
+Data loading and every aggregation are cached (`load_records`, `land_use_shares`, `map_cells`, `box_stats`).
 
 ### Colour
 
@@ -80,19 +72,18 @@ With all three files selected, fields lead in segments and distance. Built-up ar
 
 In 2018, fields account for 46.2% of daytime hours. Objective 1 provides the temporal comparison. Check GPS accuracy and missing tracking in Objective 4 before generalising across periods.
 
-The participant-level shares, land-use transitions and day/night heatmap are no longer on the page. They remain in `src/objective2.ipynb`, which still imports `lib/transitions.py`, `lib/movement_distributions.py` and `lib/land_use.py`. Keep those modules.
+The participant-level shares, the transitions Sankey and the day/night heatmap are not on the page. They remain in `src/objective2.ipynb`, which still imports `lib/transitions.py`, `lib/movement_distributions.py` and `lib/land_use.py`. Keep those modules.
 
 ## Test the page
 
 Run `.venv/bin/streamlit run dashboard/app.py` from the repository root and open **Land-use map**.
 
-1. Confirm that the only controls are the two filters, that the page has no tabs or expanders, and that it fits one screen without scrolling.
-2. With All / All, confirm 2,626,418 segments, 348 year × ID pairs, 64,247 h and 55,643 km.
-3. In the stacked bar, built-up areas should lead on recorded time (48%) and fields on segments (44%) and distance (48%). Each bar should reach 100%.
-4. On the map, expect 622 visible cells, with 959 hidden below the 5-ID minimum. Fields should colour 354 cells. Hover a mixed cell and check that its share is below 100%.
-5. Check that each box plot has a title and units on the x-axis, and that every row shows a median number.
-6. Select 2019 and Night. The KPIs should show 463,288 segments and 197 pairs, and the map should show 201 cells. Land-use colours must not change.
-7. Switch back to All / All and confirm the totals from step 2.
+1. Confirm the title reads **Objective 2** with the statement under it, the filters sit in one row below it, there are no overview boxes, and the page fits one screen without scrolling.
+2. With all filters on All, the stacked bar should show built-up areas leading on time (48%) and fields on segments (44%) and distance (48%).
+3. On the map, expect 622 cells, with fields leading 354. Use the layer button to hide the grid, then the bubbles.
+4. Check that all three box plots name the categories on the y axis and that no title or label is cut off.
+5. Select 2019 and Night. The map should show 201 cells, and category colours must not change.
+6. Keep only Forest selected. The share bars should be 100% forest, and the map and box plots should show forest only.
 
 To verify the calculations in a fresh kernel without saving local output to the repository, run the following from the repository root.
 
