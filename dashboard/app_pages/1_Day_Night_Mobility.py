@@ -30,7 +30,7 @@ caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #
-# Conventions (aligned with design.md and src/objective1.ipynb)
+# Conventions (aligned with design.md and notebooks/objective1.ipynb)
 # --------------------------------------------------------------------------- #
 if st.session_state.get("night_mode"):
     INK, INK2, GRID = "#fafafa", "#b0b8c4", "#30363d"
