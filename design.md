@@ -88,4 +88,4 @@ Apply the general rules above to every page, plus these page-specific changes:
 - Colors match the Objective 1 baseline palette and adapt to `night_mode`.
 - Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels.
 - No nested cards, no em-dashes or en-dashes, no emojis in headings, and KPI boxes share one height with single-line numbers.
-- Text-heavy tables wrap cleanly (no cut-off sentences).
+- Text-heavy tables are visible under a clear heading, unboxed (no `.table-wrap` or `st.expander`), and wrap cleanly without cut-off sentences.
