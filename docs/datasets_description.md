@@ -1,54 +1,62 @@
-# Data Description
+# Data description
 
-## gps_2018_sample.csv
-- ### N: Integer (1-629). Sequential row identifier for the GPS segments.
-- ### Start: Float (0.746 to 1.684). The start time of the segment, represented as a fraction of a day.
-- ### End: Float (0.747 to 1.685). The end time of the segment, represented as a fraction of a day.
-- ### ID: String (e.g., G001). Unique identifier for the participant being tracked.
-- ### Duration_h: Float (0.003 to 8.98). The duration of the segment in hours.
-- ### Length_km: Float (0.0002 to 0.339). The distance traveled during the segment in kilometers.
-- ### Speed_km_h: Float (0.002 to 49.68). The calculated transit speed for the segment in kilometers per hour.
-- ### DayNight: String ("Day" or "Night"). Categorization of the segment based on the time of day.
-- ### LU: String (e.g., "built-up areas", "fields", "plantations"). Land-use classification for the segment location.
-- ### x__geo_: Float (106.86 to 106.87). Longitude coordinate of the segment.
-- ### y__geo_: Float (12.18). Latitude coordinate of the segment.
+Reference descriptions for the CSV datasets in `datasets/` and the published tables from Pepey et al. (2022), *PLOS ONE*.
 
-## pone.0266460.pdf (Main Text Tables)
-- ### Table 1 (Distance and duration logged): Summary statistics (Min, Q1, Median, Q3, Max) for Distance, Time, and Distance/day across rainy and dry seasons.
-- ### Table 2 (Participants' available GPS tracks): Counts of participants who logged 2 weeks, 1 week, or none, separated by season.
-- ### Table 3 (Missing GPS tracks): Counts and percentages of missing tracks due to lost device, damaged device, withdrawal, out of reach, and death.
+Each row in the GPS track CSV files represents one processed movement segment, not a person, a full trip, or a raw GPS point.
 
-## pone.0266460.s001.docx (S1 Table)
-- ### Summary/Rainy season/Dry season/All: Integer counts. Represents the number of GPS points logged versus the number of points analyzed.
+## Movement track CSV files
 
-## pone.0266460.s002.docx (S2 Table)
-- ### Environment: String ("Forest", "House", "Open Space", "Plantation"). The physical setting tested.
-- ### Average accuracy: Float (5.6 to 17.2). Mean error distance in meters.
-- ### Accuracy standard deviation: Float (3.1 to 13.3). Standard deviation of the accuracy error.
-- ### % included in 5m/10m/20m radius: Float (6.6% to 99.8%). Percentage of points falling within specific accuracy thresholds.
+Files sharing this schema:
+- `GPStracks2018.csv` (2018 rainy season, 1,044,335 rows, 151 tracked IDs `G001` to `G160`)
+- `GPStracks2019-part1.csv` and `GPStracks2019-part2.csv` (2019 dry season, 1,582,083 rows combined, 197 tracked IDs `G_II_001` to `G_II_200`)
+- `gps_2018_sample.csv` (small 629-row sample from 2018 for quick testing)
 
-## pone.0266460.s003.docx (S3 Table)
-- ### Environment: String ("Forest", "House", "Open Space", "Plantation"). The physical setting tested.
-- ### Average precision: Float (5.0 to 15.4). Mean distance in meters between recorded points and their centroid.
-- ### Precision standard deviation: Float (3.1 to 10.9). Standard deviation of the precision error.
-- ### % included in 5m/10m/20m radius: Float (9.3% to 99.9%). Percentage of points falling within specific precision thresholds.
+| Column | Type | Description |
+|---|---|---|
+| `N` | Integer | Sequential row identifier for the GPS segments. |
+| `Start` | Float | Segment start time, expressed as a fraction of a day. |
+| `End` | Float | Segment end time, expressed as a fraction of a day. |
+| `ID` | String | Tracked ID for one participant within a study year (for example `G001` in 2018 or `G_II_001` in 2019). IDs do not overlap across years and should not be assumed to match the same person. |
+| `Duration_h` | Float | Segment duration in hours (`h`). |
+| `Length_km` | Float | Segment distance traveled in kilometers (`km`). |
+| `Speed_km_h` | Float | Average transit speed for the segment in kilometers per hour (`km/h`). |
+| `DayNight` | String | Time-of-day label: `Day` or `Night`. |
+| `LU` | String | Land-use category: `built-up areas`, `fields`, `plantations`, `forest`, or `0` (unclassified). |
+| `x__geo_` | Float | Longitude coordinate (WGS84 assumed for display). |
+| `y__geo_` | Float | Latitude coordinate (WGS84 assumed for display). |
 
-## pone.0266460.s004.docx (S4 Table)
-- ### Variable: String ("Distance", "Duration", "Distance/day", "Track"). The metric being evaluated.
-- ### Category: String ("suboptimal", "optimal"). The classification of the track quality.
-- ### Rainy season/Dry season/All: Integer and Float (N and %). Counts and proportions of tracks in each category.
+## Static GPS accuracy test CSV
 
-## pone.0266460.s005.docx (S5 Table)
-- ### Dataset: String ("Suboptimal", "Optimal"). The grouping of the data.
-- ### built-up areas/fields/plantations/forest/slow/fast/night/day: Float (7.3 to 85.5). Percentages of time attributed to each land use, speed, and day/night category.
-- ### p-value: Float. Statistical significance of the difference between optimal and suboptimal datasets.
+File: `GPS_tests_AllEnvironments.csv` (42,377 static fixes, separate from the movement tracks).
 
-## pone.0266460.s006.docx (S6 Table)
-- ### Land use category: String ("forest", "plantations", "fields"). The environment being queried.
-- ### Questionnaire (visiting/not visiting): Integer counts. What participants reported doing.
-- ### GPS data (visiting/not visiting): Integer counts. What the GPS actually recorded.
+| Column | Type | Description |
+|---|---|---|
+| `Environment` | String | Physical test setting: `Forest`, `House`, `Open Space`, or `Plantation`. |
+| `Longitude`, `Latitude` | Float | Observed GPS fix coordinates. |
+| `Longitude_ref`, `Latitude_ref` | Float | Known reference point coordinates. |
+| `Longitude_centroid`, `Latitude_centroid` | Float | Centroid coordinates of observed fixes per test. |
 
-## pone.0266460.s007.docx (S7 Table)
-- ### Land use category: String ("forest", "plantations", "fields"). The environment being compared.
-- ### Discordant data (N/%): Integer/Float. Counts and percentages where questionnaire and GPS did not match.
-- ### Concordant data (N/%): Integer/Float. Counts and percentages where questionnaire and GPS matched.
+## Follow-up questionnaire CSV files
+
+- **`Questionnaire_GPS_FollowUp_DeclaredRemovals.csv`**: Contains `ID`, `Removals` (integer count of declared device removals), and `Avg_removal_length_min` (average removal duration in minutes).
+- **`Questionnaire_GPS_FollowUp_Visits.csv`**: Contains `ID`, `Round`, `RoundNb`, and `Visit*_2weeks` flags indicating whether the participant reported visiting each land-use category in the past two weeks.
+
+## Published paper tables (`docs/pone.0266460.pdf`)
+
+| Table | Contents |
+|---|---|
+| **Table 1** | Distance and duration logged: summary statistics (Min, Q1, Median, Q3, Max) for distance, time, and distance/day across rainy and dry seasons. |
+| **Table 2** | Participants' available GPS tracks: counts who logged 2 weeks, 1 week, or none, separated by season. |
+| **Table 3** | Missing GPS tracks: counts and percentages by cause (lost device, damaged device, withdrawal, out of reach, death). |
+
+## Supplementary appendix tables (`datasets/appendix/`)
+
+| File | Table | Contents |
+|---|---|---|
+| `pone.0266460.s001` | **S1 Table** | Counts of GPS points logged versus analyzed by season and overall. |
+| `pone.0266460.s002` | **S2 Table** | Static GPS accuracy by environment: average error (`m`), standard deviation (`m`), and share within 5 m, 10 m, and 20 m. |
+| `pone.0266460.s003` | **S3 Table** | Static GPS precision by environment: average distance to centroid (`m`), standard deviation (`m`), and share within 5 m, 10 m, and 20 m. |
+| `pone.0266460.s004` | **S4 Table** | Counts and shares of optimal versus suboptimal tracks for distance, duration, distance/day, and track. |
+| `pone.0266460.s005` | **S5 Table** | Time shares across land use, speed, and day/night for optimal versus suboptimal datasets, with p-values. |
+| `pone.0266460.s006` | **S6 Table** | Counts of questionnaire responses (visiting / not visiting) versus GPS detections for forest, plantations, and fields. |
+| `pone.0266460.s007` | **S7 Table** | Concordant and discordant counts and percentages between questionnaire and GPS data by land-use category. |
