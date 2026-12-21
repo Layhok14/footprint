@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from html import escape
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -32,13 +33,61 @@ require_datasets()
 # --------------------------------------------------------------------------- #
 NIGHT = bool(st.session_state.get("night_mode", False))
 INK, INK2, GRID = ("#fafafa", "#b0b8c4", "#30363d") if NIGHT else ("#191919", "#5c646c", "#e4e7ea")
-CARD_BG = "#161b22" if NIGHT else "#ffffff"
+CARD_BG, CARD_BORDER = ("#161b22", "#30363d") if NIGHT else ("#ffffff", "#d8dde3")
 PALE = "#4a525c" if NIGHT else "#c9cfd6"
 BLUE, ORANGE, YELLOW = "#257de0", "#f47230", "#f2a600"
 GREEN = "#0aac23" if NIGHT else "#008a17"
 YEAR_COLOR = dict(zip(YEARS, [BLUE, ORANGE]))
 ENV_COLOR = dict(zip(ENV_ORDER, [YELLOW, ORANGE, GREEN, BLUE]))
 ENV_DASH = dict(zip(ENV_ORDER, [[1, 0], [6, 3], [2, 2], [8, 3, 2, 3]]))
+
+st.markdown(f"""
+<style>
+.fp-kpis {{ display: grid; gap: 12px; margin: 4px 0 18px; }}
+.fp-kpi {{ height: 116px; box-sizing: border-box; padding: 14px 16px; overflow: hidden;
+           background: {CARD_BG}; border: 1px solid {CARD_BORDER}; border-radius: 8px; }}
+.fp-kpi-label, .fp-kpi-note {{ color: {INK2}; font-size: 0.85rem; white-space: nowrap;
+                               overflow: hidden; text-overflow: ellipsis; }}
+.fp-kpi-value {{ color: {INK}; font-size: 1.7rem; font-weight: 600; line-height: 1.45;
+                 white-space: nowrap; font-variant-numeric: tabular-nums; }}
+.fp-section {{ color: {INK}; font-size: 1.5rem; font-weight: 600; line-height: 1.25;
+               margin: 2.25rem 0 0.25rem; padding: 0; }}
+.fp-subsection {{ color: {INK}; font-size: 1.05rem; font-weight: 600; line-height: 1.35;
+                  margin: 1.4rem 0 0.3rem; padding: 0; }}
+table.fp-table {{ width: 100%; border-collapse: collapse; margin: 4px 0 18px; }}
+table.fp-table th, table.fp-table td {{ border: none !important; border-bottom: 1px solid {GRID} !important;
+    padding: 8px 12px 8px 0; text-align: left; vertical-align: top; color: {INK};
+    white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }}
+table.fp-table th {{ color: {INK2}; font-weight: 600; }}
+</style>
+""", unsafe_allow_html=True)
+
+
+def kpi_row(items: list[tuple[str, str, str]]) -> None:
+    """Equal-height KPI boxes: (label, value, note)."""
+    boxes = "".join(
+        f"<div class='fp-kpi'><div class='fp-kpi-label'>{escape(label)}</div>"
+        f"<div class='fp-kpi-value'>{escape(value)}</div><div class='fp-kpi-note'>{escape(note)}</div></div>"
+        for label, value, note in items)
+    st.markdown(f"<div class='fp-kpis' style='grid-template-columns: repeat({len(items)}, minmax(0, 1fr))'>"
+                f"{boxes}</div>", unsafe_allow_html=True)
+
+
+def html_table(df: pd.DataFrame) -> None:
+    """Plain wrapped table, horizontal rules only."""
+    head = "".join(f"<th>{escape(str(c))}</th>" for c in df.columns)
+    body = "".join("<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in row) + "</tr>"
+                   for row in df.itertuples(index=False))
+    st.markdown(f"<table class='fp-table'><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>",
+                unsafe_allow_html=True)
+
+
+def section(title: str) -> None:
+    st.markdown(f"<h2 class='fp-section'>{escape(title)}</h2>", unsafe_allow_html=True)
+
+
+def subsection(title: str) -> None:
+    st.markdown(f"<h3 class='fp-subsection'>{escape(title)}</h3>", unsafe_allow_html=True)
 
 
 def style(chart):
@@ -54,9 +103,12 @@ def show(chart, alt_text: str) -> None:
     st.altair_chart(style(chart), width="stretch", alt=alt_text)
 
 
+def pct(part: float, whole: float) -> float:
+    return 100.0 * part / whole if whole else float("nan")
+
+
 acc = accuracy_data()
 tq = track_quality()
-quest = questionnaire_data()
 
 # --------------------------------------------------------------------------- #
 # Control: study period only
@@ -64,7 +116,9 @@ quest = questionnaire_data()
 period = st.segmented_control("Study period", ["All", *YEARS], default="All") or "All"
 years = YEARS if period == "All" else [period]
 scope = " and ".join(YEARS) + " combined" if period == "All" else period
+quest = questionnaire_data(tuple(years))
 
+track = tq["track"][tq["track"]["year"].isin(years)]
 holes = tq["holes"][tq["holes"]["year"].isin(years)]
 gap_totals = tq["gap_totals"][tq["gap_totals"]["year"].isin(years)]
 
@@ -136,36 +190,49 @@ GAP_BANDS = ["Under 1 day", "1 to 3 days", "3 to 7 days", "1 to 2 weeks", "Over 
 YEAR_SCALE = alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years])
 YEAR_LEGEND = alt.Legend(title="Study year", symbolType="square")
 
-st.subheader("Tracking coverage")
+section("Tracking coverage")
 st.caption(f"{scope}. Untracked period: a gap of more than 5 minutes between two segments of the same track.")
+kpi_row([
+    ("Total tracks", f"{len(track):,}", ""),
+    ("Total untracked periods", f"{len(holes):,}", ""),
+])
 
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown("**Recorded and untracked time inside tracks**")
+    subsection("Recorded and untracked time inside tracks")
     totals = (gap_totals.groupby("year")[["recorded_h", "unrecorded_h"]].sum()
               .reindex(years).fillna(0).rename_axis("year").reset_index())
     time_long = totals.melt("year", ["recorded_h", "unrecorded_h"], var_name="kind", value_name="hours")
     kinds = ["Recorded", "Untracked"]
     time_long["kind"] = time_long["kind"].map({"recorded_h": kinds[0], "unrecorded_h": kinds[1]})
     time_long["share"] = time_long["hours"] / time_long.groupby("year")["hours"].transform("sum") * 100
-    time_long["label"] = [f"{h:,.0f} h ({s:.0f}%)" for h, s in zip(time_long["hours"], time_long["share"])]
+    time_long["kind_order"] = time_long["kind"].map({k: i for i, k in enumerate(kinds)})
+    time_long = time_long.sort_values(["year", "kind_order"]).reset_index(drop=True)
+    time_long["mid_pct"] = time_long.groupby("year")["share"].cumsum() - time_long["share"] / 2
+    time_long["label"] = time_long["share"].map(lambda v: f"{v:.0f}%" if v >= 8 else "")
+    share_scale = alt.Scale(domain=kinds, range=[BLUE, PALE])
     time_base = alt.Chart(time_long).encode(
-        y=alt.Y("kind:N", sort=kinds, title="Type of time", axis=alt.Axis(ticks=False, domain=False)),
-        yOffset=alt.YOffset("year:N", sort=years),
-        x=alt.X("hours:Q", title="Duration (h)",
-                scale=alt.Scale(domain=[0, float(time_long["hours"].max()) * 1.4 or 1])),
+        y=alt.Y("year:N", sort=years, title="Study year", axis=alt.Axis(ticks=False, domain=False)),
+        x=alt.X("share:Q", title="Share of track time (%)", stack="zero",
+                scale=alt.Scale(domain=[0, 100], nice=False),
+                axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False)),
+        color=alt.Color("kind:N", scale=share_scale, legend=alt.Legend(title="Type of time")),
+        order=alt.Order("kind_order:Q"),
         tooltip=[alt.Tooltip("year:N", title="Study year"), alt.Tooltip("kind:N", title="Type of time"),
                  alt.Tooltip("hours:Q", title="Duration (h)", format=",.0f"),
                  alt.Tooltip("share:Q", title="Share of track time (%)", format=".0f")])
-    time_bars = time_base.mark_bar(cornerRadiusEnd=4).encode(
-        color=alt.Color("year:N", scale=YEAR_SCALE, legend=YEAR_LEGEND))
-    time_labels = time_base.mark_text(align="left", dx=5, color=INK, fontSize=12).encode(text="label:N")
-    show((time_bars + time_labels).properties(height=250),
-         "Recorded and untracked hours inside tracks, by study year")
-    st.caption("Percentages: share of that year's track time.")
+    share_bars = time_base.mark_bar(cornerRadius=2)
+    share_labels = alt.Chart(time_long).mark_text(align="center", baseline="middle", fontSize=12).encode(
+        y=alt.Y("year:N", sort=years),
+        x=alt.X("mid_pct:Q", scale=alt.Scale(domain=[0, 100], nice=False)),
+        text="label:N",
+        color=alt.condition(alt.datum.kind == kinds[0], alt.value("#ffffff"), alt.value(INK)))
+    show((share_bars + share_labels).properties(height=250),
+         "Recorded and untracked share of track time inside tracks, by study year")
+    st.caption("Each bar sums to 100% of track time for that study year. Tooltip shows hours and share.")
 
 with right:
-    st.markdown("**Number of untracked periods by length**")
+    subsection("Number of untracked periods by length")
     if holes.empty:
         st.caption("No untracked period in this selection.")
     else:
@@ -191,62 +258,100 @@ with right:
 # --------------------------------------------------------------------------- #
 # Questionnaire
 # --------------------------------------------------------------------------- #
-st.subheader("Questionnaire")
-st.caption("Always shows both study rounds: rainy (2018, IDs `G...`) and dry (2019, IDs `G_II_...`). No ID is in both.")
+section("Questionnaire")
+
+subsection("Tracked IDs with a questionnaire and with GPS tracks")
+html_table(quest["link"].set_index("Study period").T.reset_index(names="Group of IDs"))
 
 Y_LABEL_WIDTH = 190  # same label column on both charts, so their bars start at the same x
 
-rainy = quest["missing"][quest["missing"]["Round"] == "Rainy"].sort_values("missing_pct", ascending=False).copy()
-rainy["label"] = rainy["missing_pct"].map(lambda v: f"{v:.0f}%")
-rainy["high"] = rainy["missing_pct"] >= 90
-n_high = int(rainy["high"].sum())
-st.markdown(f"**Rainy round: {n_high} of {len(rainy)} visit questions were almost never answered**")
-miss_y = alt.Y("question:N", sort=rainy["question"].tolist(), title="Place asked about",
+shown_round = "Rainy" if "2018" in years else "Dry"
+missing = (quest["missing"][quest["missing"]["Round"] == shown_round]
+           .sort_values("missing_pct", ascending=False).copy())
+missing["label"] = missing["missing_pct"].map(lambda v: f"{v:.0f}%")
+missing["high"] = missing["missing_pct"] >= 90
+n_high = int(missing["high"].sum())
+subsection(f"{shown_round} round: {n_high} of {len(missing)} places asked about had almost all answers missing")
+miss_y = alt.Y("question:N", sort=missing["question"].tolist(), title="Place asked about",
                axis=alt.Axis(ticks=False, domain=False, labelPadding=8, labelOverlap=False, minExtent=Y_LABEL_WIDTH))
 miss_x = alt.X("missing_pct:Q", title="Share of participants with no answer (%)",
                scale=alt.Scale(domain=[0, 108], nice=False),
                axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False))
 miss_tips = [alt.Tooltip("question:N", title="Place asked about"),
              alt.Tooltip("missing_pct:Q", title="Share with no answer (%)", format=".1f")]
-miss_bars = alt.Chart(rainy).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}).encode(
+miss_bars = alt.Chart(missing).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}).encode(
     y=miss_y, x=miss_x, tooltip=miss_tips,
     color=alt.condition("datum.high", alt.value(BLUE), alt.value(PALE)))
-miss_labels = alt.Chart(rainy).mark_text(align="left", dx=6, fontSize=13).encode(
+miss_labels = alt.Chart(missing).mark_text(align="left", dx=6, fontSize=13).encode(
     y=miss_y, x=miss_x, text="label:N",
     color=alt.condition("datum.high", alt.value(INK), alt.value(INK2)))
 show((miss_bars + miss_labels).properties(height=alt.Step(28)),
-     "Share of rainy-round participants with no answer, per visit question")
-st.caption(f"Blue: 90% or more left blank. {quest['rounds'].get('Rainy', 0)} rainy-round participants. "
-           f"Dry round ({quest['rounds'].get('Dry', 0)} participants): every question answered.")
+     f"Share of {shown_round.lower()}-round participants with no answer, per place asked about")
 
-compare = quest["removals"].groupby("group").agg(
-    participants=("ID", "size"), declared=("declared_h", "median"), unrecorded=("unrecorded_h", "median")).reset_index()
+rf = quest["removal_facts"]
+subsection("Did participants say they took the GPS device off?")
+kpi_row([
+    ("Took it off at least once", f"{pct(rf['with_removal'], rf['participants']):.0f}%",
+     f"{rf['with_removal']} of {rf['participants']} participants"),
+    ("Median reported time off", f"{rf['median_declared_h']:.0f} h", f"Longest: {rf['max_declared_h']:.0f} h"),
+    ("Never took it off, over 1 day untracked", f"{rf['none_over_24h']}",
+     f"of {rf['none_total']} who reported no removal"),
+])
+
+removals_matched = quest["removals"].copy()
+removals_matched["covered_h"] = np.minimum(removals_matched["declared_h"], removals_matched["unrecorded_h"])
+removals_matched["unexplained_h"] = removals_matched["unrecorded_h"] - removals_matched["covered_h"]
+compare = removals_matched.groupby("group").agg(
+    participants=("ID", "size"),
+    covered=("covered_h", "sum"),
+    unexplained=("unexplained_h", "sum"),
+    unrecorded=("unrecorded_h", "sum"),
+    declared=("declared_h", "sum"),
+).reset_index()
 compare["group"] = compare["group"].replace({"Declared a removal": "Said they took it off",
                                              "Declared none": "Said they never took it off"})
+compare["explained_pct"] = np.where(
+    compare["unrecorded"] > 0, compare["covered"] / compare["unrecorded"] * 100, 0.0)
+compare = compare.sort_values("explained_pct", ascending=False).reset_index(drop=True)
 compare["row"] = [f"{g} ({n})" for g, n in zip(compare["group"], compare["participants"])]
-compare["label"] = [f"{u:,.0f} h with no GPS record   ·   reported off: {d:,.0f} h"
-                    for u, d in zip(compare["unrecorded"], compare["declared"])]
-st.markdown("**Untracked time is far longer than the time participants said the device was off**")
-rem_y = alt.Y("row:N", sort=compare.sort_values("unrecorded", ascending=False)["row"].tolist(),
-              title="What participants said (count)",
+compare["label"] = [f"{e:.1f}% explained   ·   {c:,.0f} of {u:,.0f} h untracked"
+                    for e, c, u in zip(compare["explained_pct"], compare["covered"], compare["unrecorded"])]
+min_tip_pct = 1.0
+compare["covered_visual_pct"] = np.where(
+    compare["covered"] > 0, np.minimum(np.maximum(compare["explained_pct"], min_tip_pct), 100.0), 0.0)
+compare["unexplained_visual_pct"] = 100.0 - compare["covered_visual_pct"]
+segments = pd.concat([
+    compare.assign(kind="Untracked", share=compare["unexplained_visual_pct"],
+                   segment_h=compare["unexplained"], kind_order=0),
+    compare.assign(kind="Reported device off", share=compare["covered_visual_pct"],
+                   segment_h=compare["covered"], kind_order=1),
+], ignore_index=True)
+subsection("Untracked time vs time participants said the device was off")
+rem_y = alt.Y("row:N", sort=compare["row"].tolist(), title="What participants said (count)",
               axis=alt.Axis(ticks=False, domain=False, labelPadding=8, minExtent=Y_LABEL_WIDTH))
-rem_x = alt.X("unrecorded:Q", title="Median untracked time per participant (h)",
-              scale=alt.Scale(domain=[0, float(compare["unrecorded"].max()) * 1.75], nice=False),
-              axis=alt.Axis(tickCount=5, grid=True, domain=False, ticks=False))
+rem_x = alt.X("share:Q", title="Share of untracked time (%)", stack="zero",
+              scale=alt.Scale(domain=[0, 100], nice=False),
+              axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False))
+rem_scale = alt.Scale(domain=["Reported device off", "Untracked"], range=[INK2, BLUE])
 rem_tips = [alt.Tooltip("group:N", title="What participants said"),
             alt.Tooltip("participants:Q", title="Number of participants (count)"),
-            alt.Tooltip("unrecorded:Q", title="Median untracked time (h)", format=",.1f"),
-            alt.Tooltip("declared:Q", title="Median reported time off (h)", format=",.1f")]
-rem_bars = alt.Chart(compare).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}, color=BLUE).encode(
-    y=rem_y, x=rem_x, tooltip=rem_tips)
-rem_off = alt.Chart(compare).mark_bar(cornerRadiusEnd=2, height={"band": 0.7}, color=INK).encode(
-    y=rem_y, x=alt.X("declared:Q"), tooltip=rem_tips)
-rem_labels = alt.Chart(compare).mark_text(align="left", dx=6, fontSize=13, color=INK).encode(
-    y=rem_y, x=rem_x, text="label:N")
-show((rem_bars + rem_off + rem_labels).properties(height=alt.Step(48)),
-     "Median untracked time and median reported time off, by what participants said")
-st.caption("Blue: time with no GPS record. Dark sliver at the start: time participants said the device was off. "
-           "Only participants with both a questionnaire and GPS tracks.")
-
-st.caption("Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
-           "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4.")
+            alt.Tooltip("kind:N", title="Type of time"),
+            alt.Tooltip("segment_h:Q", title="Hours in this segment (h)", format=",.0f"),
+            alt.Tooltip("unrecorded:Q", title="Total untracked time (h)", format=",.0f"),
+            alt.Tooltip("declared:Q", title="Total declared reported off (h)", format=",.0f"),
+            alt.Tooltip("covered:Q", title="Reported off counted against untracked (h)", format=",.0f"),
+            alt.Tooltip("unexplained:Q", title="Untracked not explained (h)", format=",.0f"),
+            alt.Tooltip("explained_pct:Q", title="Explained share of untracked time (%)", format=".1f")]
+rem_base = alt.Chart(segments).encode(
+    y=rem_y, x=rem_x, tooltip=rem_tips,
+    color=alt.Color("kind:N", scale=rem_scale, legend=alt.Legend(title="Type of time")),
+    order=alt.Order("kind_order:Q"))
+rem_bars = rem_base.mark_bar(cornerRadius=2)
+compare["label_x"] = 0.0
+rem_labels = alt.Chart(compare).mark_text(align="left", dx=8, fontSize=12, color="#ffffff").encode(
+    y=rem_y,
+    x=alt.X("label_x:Q", scale=alt.Scale(domain=[0, 100], nice=False)),
+    text="label:N")
+show((rem_bars + rem_labels).properties(height=alt.Step(48)),
+     "Share of untracked time explained by reported device-off time versus unexplained untracked time, "
+     "by what participants said")
