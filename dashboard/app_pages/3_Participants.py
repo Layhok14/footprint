@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import page_header, sidebar_status, sticky_filters
+from lib.ui import box_legend_html, page_header, sticky_filters
 
 st.set_page_config(page_title="Objective 3: Participants", page_icon=":material/group:", layout="wide")
 
@@ -85,9 +85,9 @@ def html_table(df: pd.DataFrame) -> None:
 def style(chart):
     return (chart.configure(background="transparent", padding={"left": 8, "right": 28, "top": 8, "bottom": 8})
             .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK2, titleColor=INK2,
-                            labelFontSize=13, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
+                            labelFontSize=12, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
             .configure_view(stroke=None)
-            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=13, titleFontSize=13,
+            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=12, titleFontSize=12,
                               labelLimit=0))
 
 
@@ -142,10 +142,13 @@ def compute_participant_data(years: tuple[str, ...], daynight: str) -> tuple[pd.
             if vals.empty:
                 continue
             p05, q1, med, q3, p95 = vals.quantile([0.05, 0.25, 0.50, 0.75, 0.95])
+            med_val = float(med)
             dist_rows.append({
                 "measure": measure_label, "unit": unit, "level": level,
-                "p05": float(p05), "q1": float(q1), "median": float(med),
+                "p05": float(p05), "q1": float(q1), "median": med_val,
+                "mean": float(vals.mean()),
                 "q3": float(q3), "p95": float(p95), "count": int(len(vals)),
+                "median_txt": f"median = {med_val:,.3f}" if med_val < 1 else f"median = {med_val:,.2f}",
             })
 
     pooled = {"median_speed_kmh": float(frame["Speed_km_h"].median()), "dist": pd.DataFrame(dist_rows)}
@@ -334,10 +337,8 @@ LEVEL_COLORS = [BLUE, ORANGE]
 dist_df = pooled["dist"]
 
 st.subheader("Tracked-ID vs. pooled segment distributions")
-st.caption(
-    "Each tracked ID counts once in blue (per-ID median); every segment counts equally in orange (pooled). "
-    "Boxes span Q1 to Q3, dark ticks mark medians, and whiskers span the 5th to 95th percentile."
-)
+st.caption("Blue: each tracked ID counts once (per-ID median). Orange: every segment counts equally.")
+st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
 for col_ui, (measure_label, unit) in zip(
     st.columns(3, gap="small"),
     [("Duration (min)", "min"), ("Length (m)", "m"), ("Speed (km/h)", "km/h")],
@@ -345,7 +346,7 @@ for col_ui, (measure_label, unit) in zip(
     part = dist_df[dist_df["measure"] == measure_label]
     if part.empty:
         continue
-    x_max = float(part["p95"].max()) * 1.08 or 1.0
+    x_max = float(max(part["p95"].max(), part["mean"].max())) * 1.08 or 1.0
     y_enc = alt.Y(
         "level:N", sort=LEVEL_ORDER, title="Aggregation level",
         scale=alt.Scale(paddingInner=0.45, paddingOuter=0.45),
@@ -357,6 +358,7 @@ for col_ui, (measure_label, unit) in zip(
         alt.Tooltip("p05:Q", title=f"P05 ({unit})", format=",.2f"),
         alt.Tooltip("q1:Q", title=f"Q1 ({unit})", format=",.2f"),
         alt.Tooltip("median:Q", title=f"Median ({unit})", format=",.2f"),
+        alt.Tooltip("mean:Q", title=f"Mean ({unit})", format=",.2f"),
         alt.Tooltip("q3:Q", title=f"Q3 ({unit})", format=",.2f"),
         alt.Tooltip("p95:Q", title=f"P95 ({unit})", format=",.2f"),
     ]
@@ -372,12 +374,15 @@ for col_ui, (measure_label, unit) in zip(
         color=alt.Color("level:N", scale=alt.Scale(domain=LEVEL_ORDER, range=LEVEL_COLORS), legend=None),
     )
     med = base.mark_tick(color=INK, size=24, thickness=2.6).encode(x="median:Q")
+    mean_dot = base.mark_point(
+        shape="diamond", size=65, filled=True, color="#ffffff", stroke=INK, strokeWidth=1.4,
+    ).encode(x="mean:Q")
     med_txt = base.mark_text(dy=-18, fontSize=11, fontWeight="bold", color=INK).encode(
-        x="median:Q", text=alt.Text("median:Q", format=",.2f"),
+        x="median:Q", text="median_txt:N",
     )
     with col_ui:
-        st.markdown(f"**{measure_label}**")
-        show(alt.layer(whisker, *caps, box, med, med_txt).properties(height=alt.Step(76)),
+        st.markdown(f"**{measure_label.split(' (')[0]} by aggregation level**")
+        show(alt.layer(whisker, *caps, box, med, mean_dot, med_txt).properties(height=alt.Step(76)),
              f"Tracked-ID medians vs pooled segment distribution for {measure_label.lower()}")
 
 # --------------------------------------------------------------------------- #
@@ -422,10 +427,10 @@ st.subheader("Cohort distribution by study period")
 st.caption("Each tracked ID counts once. Dashed lines: median of each study year. View cut at the 99th percentile.")
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown("**Distance per recorded hour**")
+    st.markdown("**Share of tracked IDs by distance per recorded hour**")
     show(cohort_chart("km_per_h", "Distance per recorded hour (km/h)"),
          "Distribution of distance per recorded hour across tracked IDs, by study year")
 with right:
-    st.markdown("**Fast movement: each tracked ID's 90th percentile speed**")
+    st.markdown("**Share of tracked IDs by 90th percentile speed**")
     show(cohort_chart("p90_speed_kmh", "90th percentile speed (km/h)"),
          "Distribution of each tracked ID's 90th percentile speed, by study year")

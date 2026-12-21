@@ -151,7 +151,7 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
         ),
         y=alt.Y(
             "rows:Q",
-            title="Number of movement segments (count)",
+            title="Segments (count)",
             scale=alt.Scale(domain=[0, max_rows * 1.18]),
             axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=10),
         ),
@@ -179,14 +179,11 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
             height=260,
             padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
-                "Segments per study period",
-                subtitle="Combined totals across all 3 GPS track files",
-                anchor="start",
+                "Segments by study period",
+                anchor="middle",
                 offset=12,
                 fontSize=15,
-                subtitleFontSize=12,
                 color=INK,
-                subtitleColor=INK2,
             ),
         )
         .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
@@ -221,7 +218,7 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
         ),
         x=alt.X(
             "rows:Q",
-            title="Number of movement segments (count)",
+            title="Segments (count)",
             scale=alt.Scale(domain=[0, max_rows * 1.65]),
             axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
         ),
@@ -249,13 +246,10 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
             padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
                 "Segments by source file",
-                subtitle="2019 is split across two CSV files",
-                anchor="start",
+                anchor="middle",
                 offset=12,
                 fontSize=15,
-                subtitleFontSize=12,
                 color=INK,
-                subtitleColor=INK2,
             ),
         )
         .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
@@ -287,7 +281,7 @@ def _segments_by_daynight_chart(df: pd.DataFrame) -> alt.Chart:
         ),
         x=alt.X(
             "rows:Q",
-            title="Number of movement segments (count)",
+            title="Segments (count)",
             scale=alt.Scale(domain=[0, max_rows * 1.48]),
             axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
         ),
@@ -315,13 +309,10 @@ def _segments_by_daynight_chart(df: pd.DataFrame) -> alt.Chart:
             padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
                 "Segments by time of day",
-                subtitle="Preview of Objective 1 (2018 and 2019 combined)",
-                anchor="start",
+                anchor="middle",
                 offset=12,
                 fontSize=15,
-                subtitleFontSize=12,
                 color=INK,
-                subtitleColor=INK2,
             ),
         )
         .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
@@ -368,7 +359,7 @@ def _segments_by_land_use_chart(df: pd.DataFrame) -> alt.Chart:
         ),
         x=alt.X(
             "rows:Q",
-            title="Number of movement segments (count)",
+            title="Segments (count)",
             scale=alt.Scale(domain=[0, max_rows * 1.58]),
             axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
         ),
@@ -399,13 +390,10 @@ def _segments_by_land_use_chart(df: pd.DataFrame) -> alt.Chart:
             padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
                 "Segments by land-use category",
-                subtitle="Preview of Objective 2 (2018 and 2019 combined)",
-                anchor="start",
+                anchor="middle",
                 offset=12,
                 fontSize=15,
-                subtitleFontSize=12,
                 color=INK,
-                subtitleColor=INK2,
             ),
         )
         .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)

@@ -15,7 +15,7 @@ from lib.data import require_datasets
 from lib.data_quality import (
     ENV_ORDER, YEARS, accuracy_data, questionnaire_data, track_quality,
 )
-from lib.ui import page_header, sidebar_status, sticky_filters
+from lib.ui import page_header, sticky_filters
 
 st.set_page_config(page_title="Objective 4: Data Quality", page_icon=":material/fact_check:", layout="wide")
 
@@ -30,10 +30,9 @@ require_datasets()
 # --------------------------------------------------------------------------- #
 # Palette: Objective 1 baseline (see design.md)
 # --------------------------------------------------------------------------- #
-NIGHT = bool(st.session_state.get("night_mode", False))
-INK, INK2, GRID = ("#fafafa", "#b0b8c4", "#30363d") if NIGHT else ("#191919", "#5c646c", "#e4e7ea")
-CARD_BG, CARD_BORDER = ("#161b22", "#30363d") if NIGHT else ("#ffffff", "#d8dde3")
-PALE = "#4a525c" if NIGHT else "#c9cfd6"
+INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+CARD_BG, CARD_BORDER = "#ffffff", "#d8dde3"
+PALE = "#c9cfd6"
 BLUE, ORANGE, YELLOW = "#257de0", "#f47230", "#f2a600"
 GREEN = "#008a17"
 YEAR_COLOR = dict(zip(YEARS, [BLUE, ORANGE]))
@@ -90,11 +89,11 @@ def subsection(title: str) -> None:
 
 
 def style(chart):
-    return (chart.configure(background="transparent", padding={"left": 8, "right": 28, "top": 8, "bottom": 8})
+    return (chart.configure(background="transparent", padding={"left": 8, "right": 16, "top": 16, "bottom": 8})
             .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK2, titleColor=INK2,
-                            labelFontSize=13, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
+                            labelFontSize=12, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
             .configure_view(stroke=None)
-            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=13, titleFontSize=13,
+            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=12, titleFontSize=12,
                               labelLimit=0))
 
 
@@ -164,7 +163,7 @@ st.subheader("Positional accuracy")
 st.caption("GPS test at one fixed point per environment. Positional error: distance from a fix to the true point. "
            "Not filtered by study period.")
 
-st.markdown("**Where the fixes fall around the true point**")
+st.markdown("**Test fix positions by environment**")
 panels = st.columns(len(ENV_ORDER))
 for panel, env in zip(panels, ENV_ORDER):
     with panel:
@@ -172,7 +171,7 @@ for panel, env in zip(panels, ENV_ORDER):
         show(scatter_panel(env), f"Scatter of test fixes around the true point in {env}")
 st.caption("Cross: true point. Rings: 5, 10 and 20 m from it. Sample of 1,500 fixes per panel, view cut at 45 m.")
 
-st.markdown("**Share of fixes within a given distance**")
+st.markdown("**Share of fixes by positional error**")
 ecdf = acc["ecdf"][acc["ecdf"]["measure"] == "Accuracy"]
 lines = alt.Chart(ecdf).mark_line(strokeWidth=2).encode(
     x=alt.X("distance_m:Q", title="Positional error (m)", scale=alt.Scale(domain=[0, 60], nice=False)),
@@ -208,7 +207,7 @@ kpi_row([
 
 left, right = st.columns(2, gap="large")
 with left:
-    subsection("Recorded and untracked time inside tracks")
+    subsection("Track duration by type and study year")
     totals = (gap_totals.groupby("year")[["recorded_h", "unrecorded_h"]].sum()
               .reindex(years).fillna(0).rename_axis("year").reset_index())
     time_long = totals.melt("year", ["recorded_h", "unrecorded_h"], var_name="kind", value_name="hours")
@@ -280,7 +279,7 @@ missing = (quest["missing"][quest["missing"]["Round"] == shown_round]
 missing["label"] = missing["missing_pct"].map(lambda v: f"{v:.0f}%")
 missing["high"] = missing["missing_pct"] >= 90
 n_high = int(missing["high"].sum())
-subsection(f"{shown_round} round: {n_high} of {len(missing)} places asked about had almost all answers missing")
+subsection(f"Missing answers by place asked about, {shown_round.lower()} round")
 miss_y = alt.Y("question:N", sort=missing["question"].tolist(), title="Place asked about",
                axis=alt.Axis(ticks=False, domain=False, labelPadding=8, labelOverlap=False, minExtent=Y_LABEL_WIDTH))
 miss_x = alt.X("missing_pct:Q", title="Share of participants with no answer (%)",
@@ -335,7 +334,7 @@ segments = pd.concat([
     compare.assign(kind="Reported device off", share=compare["covered_visual_pct"],
                    segment_h=compare["covered"], kind_order=1),
 ], ignore_index=True)
-subsection("Untracked time vs time participants said the device was off")
+subsection("Median untracked time by reported device removal")
 rem_y = alt.Y("row:N", sort=compare["row"].tolist(), title="What participants said (count)",
               axis=alt.Axis(ticks=False, domain=False, labelPadding=8, minExtent=Y_LABEL_WIDTH))
 rem_x = alt.X("share:Q", title="Share of untracked time (%)", stack="zero",

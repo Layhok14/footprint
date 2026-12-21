@@ -27,6 +27,7 @@ def _profiles(periods, day_night, measure, cutoff="p99"):
     groups = values.groupby(rows["land_use"], observed=True)
     stats = groups.quantile([.05, .25, .5, .75, .95, .99]).unstack()
     stats.columns = ["p05", "q1", "median", "q3", "p95", "p99"]
+    stats["mean"] = groups.mean()
     stats["records"] = groups.count()
     stats = stats.loc[stats["records"] > 0].reset_index()
     if stats.empty:
