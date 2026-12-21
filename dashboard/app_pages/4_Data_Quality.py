@@ -380,21 +380,30 @@ with left:
     kinds = ["Recorded", "Untracked"]
     time_long["kind"] = time_long["kind"].map({"recorded_h": kinds[0], "unrecorded_h": kinds[1]})
     time_long["share"] = time_long["hours"] / time_long.groupby("year")["hours"].transform("sum") * 100
-    time_long["label"] = [f"{h:,.0f} h ({s:.0f}%)" for h, s in zip(time_long["hours"], time_long["share"])]
+    time_long["kind_order"] = time_long["kind"].map({k: i for i, k in enumerate(kinds)})
+    time_long = time_long.sort_values(["year", "kind_order"]).reset_index(drop=True)
+    time_long["mid_pct"] = time_long.groupby("year")["share"].cumsum() - time_long["share"] / 2
+    time_long["label"] = time_long["share"].map(lambda v: f"{v:.0f}%" if v >= 8 else "")
+    share_scale = alt.Scale(domain=kinds, range=[BLUE, PALE])
     time_base = alt.Chart(time_long).encode(
-        y=alt.Y("kind:N", sort=kinds, title="Type of time", axis=alt.Axis(ticks=False, domain=False)),
-        yOffset=alt.YOffset("year:N", sort=years),
-        x=alt.X("hours:Q", title="Duration (h)",
-                scale=alt.Scale(domain=[0, float(time_long["hours"].max()) * 1.4 or 1])),
+        y=alt.Y("year:N", sort=years, title="Study year", axis=alt.Axis(ticks=False, domain=False)),
+        x=alt.X("share:Q", title="Share of track time (%)", stack="zero",
+                scale=alt.Scale(domain=[0, 100], nice=False),
+                axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False)),
+        color=alt.Color("kind:N", scale=share_scale, legend=alt.Legend(title="Type of time")),
+        order=alt.Order("kind_order:Q"),
         tooltip=[alt.Tooltip("year:N", title="Study year"), alt.Tooltip("kind:N", title="Type of time"),
                  alt.Tooltip("hours:Q", title="Duration (h)", format=",.0f"),
                  alt.Tooltip("share:Q", title="Share of track time (%)", format=".0f")])
-    time_bars = time_base.mark_bar(cornerRadiusEnd=4).encode(
-        color=alt.Color("year:N", scale=YEAR_SCALE, legend=YEAR_LEGEND))
-    time_labels = time_base.mark_text(align="left", dx=5, color=INK, fontSize=12).encode(text="label:N")
-    show((time_bars + time_labels).properties(height=250),
-         "Recorded and untracked hours inside tracks, by study year")
-    st.caption("Percentages: share of that year's track time.")
+    share_bars = time_base.mark_bar(cornerRadius=2)
+    share_labels = alt.Chart(time_long).mark_text(align="center", baseline="middle", fontSize=12).encode(
+        y=alt.Y("year:N", sort=years),
+        x=alt.X("mid_pct:Q", scale=alt.Scale(domain=[0, 100], nice=False)),
+        text="label:N",
+        color=alt.condition(alt.datum.kind == kinds[0], alt.value("#ffffff"), alt.value(INK)))
+    show((share_bars + share_labels).properties(height=250),
+         "Recorded and untracked share of track time inside tracks, by study year")
+    st.caption("Each bar sums to 100% of track time for that study year. Tooltip shows hours and share.")
 
 with right:
     subsection("Number of untracked periods by length")
@@ -428,16 +437,6 @@ section("Questionnaire")
 subsection("Tracked IDs with a questionnaire and with GPS tracks")
 html_table(quest["link"].set_index("Study period").T.reset_index(names="Group of IDs"))
 
-rf = quest["removal_facts"]
-subsection("Did participants say they took the GPS device off?")
-kpi_row([
-    ("Took it off at least once", f"{pct(rf['with_removal'], rf['participants']):.0f}%",
-     f"{rf['with_removal']} of {rf['participants']} participants"),
-    ("Median reported time off", f"{rf['median_declared_h']:.0f} h", f"Longest: {rf['max_declared_h']:.0f} h"),
-    ("Never took it off, over 1 day untracked", f"{rf['none_over_24h']}",
-     f"of {rf['none_total']} who reported no removal"),
-])
-
 Y_LABEL_WIDTH = 190  # same label column on both charts, so their bars start at the same x
 
 shown_round = "Rainy" if "2018" in years else "Dry"
@@ -463,33 +462,79 @@ miss_labels = alt.Chart(missing).mark_text(align="left", dx=6, fontSize=13).enco
 show((miss_bars + miss_labels).properties(height=alt.Step(28)),
      f"Share of {shown_round.lower()}-round participants with no answer, per place asked about")
 
-compare = quest["removals"].groupby("group").agg(
-    participants=("ID", "size"), declared=("declared_h", "median"), unrecorded=("unrecorded_h", "median")).reset_index()
+rf = quest["removal_facts"]
+subsection("Did participants say they took the GPS device off?")
+kpi_row([
+    ("Took it off at least once", f"{pct(rf['with_removal'], rf['participants']):.0f}%",
+     f"{rf['with_removal']} of {rf['participants']} participants"),
+    ("Median reported time off", f"{rf['median_declared_h']:.0f} h", f"Longest: {rf['max_declared_h']:.0f} h"),
+    ("Never took it off, over 1 day untracked", f"{rf['none_over_24h']}",
+     f"of {rf['none_total']} who reported no removal"),
+])
+
+removals_matched = quest["removals"].copy()
+removals_matched["covered_h"] = np.minimum(removals_matched["declared_h"], removals_matched["unrecorded_h"])
+removals_matched["unexplained_h"] = removals_matched["unrecorded_h"] - removals_matched["covered_h"]
+compare = removals_matched.groupby("group").agg(
+    participants=("ID", "size"),
+    covered=("covered_h", "sum"),
+    unexplained=("unexplained_h", "sum"),
+    unrecorded=("unrecorded_h", "sum"),
+    declared=("declared_h", "sum"),
+).reset_index()
 compare["group"] = compare["group"].replace({"Declared a removal": "Said they took it off",
                                              "Declared none": "Said they never took it off"})
+compare["explained_pct"] = np.where(
+    compare["unrecorded"] > 0, compare["covered"] / compare["unrecorded"] * 100, 0.0)
+compare = compare.sort_values("explained_pct", ascending=False).reset_index(drop=True)
 compare["row"] = [f"{g} ({n})" for g, n in zip(compare["group"], compare["participants"])]
-compare["label"] = [f"{u:,.0f} h with no GPS record   ·   reported off: {d:,.0f} h"
-                    for u, d in zip(compare["unrecorded"], compare["declared"])]
-subsection("Untracked time is far longer than the time participants said the device was off")
-rem_y = alt.Y("row:N", sort=compare.sort_values("unrecorded", ascending=False)["row"].tolist(),
-              title="What participants said (count)",
+compare["label"] = [f"{e:.1f}% explained   ·   {c:,.0f} of {u:,.0f} h untracked"
+                    for e, c, u in zip(compare["explained_pct"], compare["covered"], compare["unrecorded"])]
+min_tip_pct = 1.0
+compare["covered_visual_pct"] = np.where(
+    compare["covered"] > 0, np.minimum(np.maximum(compare["explained_pct"], min_tip_pct), 100.0), 0.0)
+compare["unexplained_visual_pct"] = 100.0 - compare["covered_visual_pct"]
+segments = pd.concat([
+    compare.assign(kind="Untracked", share=compare["unexplained_visual_pct"],
+                   segment_h=compare["unexplained"], kind_order=0),
+    compare.assign(kind="Reported device off", share=compare["covered_visual_pct"],
+                   segment_h=compare["covered"], kind_order=1),
+], ignore_index=True)
+covered_total = float(removals_matched["covered_h"].sum())
+unrecorded_total = float(removals_matched["unrecorded_h"].sum())
+overall_explained_pct = covered_total / unrecorded_total * 100 if unrecorded_total else 0.0
+subsection("Untracked time vs time participants said the device was off")
+rem_y = alt.Y("row:N", sort=compare["row"].tolist(), title="What participants said (count)",
               axis=alt.Axis(ticks=False, domain=False, labelPadding=8, minExtent=Y_LABEL_WIDTH))
-rem_x = alt.X("unrecorded:Q", title="Median untracked time per participant (h)",
-              scale=alt.Scale(domain=[0, float(compare["unrecorded"].max()) * 1.75], nice=False),
-              axis=alt.Axis(tickCount=5, grid=True, domain=False, ticks=False))
+rem_x = alt.X("share:Q", title="Share of untracked time (%)", stack="zero",
+              scale=alt.Scale(domain=[0, 100], nice=False),
+              axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False))
+rem_scale = alt.Scale(domain=["Reported device off", "Untracked"], range=[INK2, BLUE])
 rem_tips = [alt.Tooltip("group:N", title="What participants said"),
             alt.Tooltip("participants:Q", title="Number of participants (count)"),
-            alt.Tooltip("unrecorded:Q", title="Median untracked time (h)", format=",.1f"),
-            alt.Tooltip("declared:Q", title="Median reported time off (h)", format=",.1f")]
-rem_bars = alt.Chart(compare).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}, color=BLUE).encode(
-    y=rem_y, x=rem_x, tooltip=rem_tips)
-rem_off = alt.Chart(compare).mark_bar(cornerRadiusEnd=2, height={"band": 0.7}, color=INK).encode(
-    y=rem_y, x=alt.X("declared:Q"), tooltip=rem_tips)
-rem_labels = alt.Chart(compare).mark_text(align="left", dx=6, fontSize=13, color=INK).encode(
-    y=rem_y, x=rem_x, text="label:N")
-show((rem_bars + rem_off + rem_labels).properties(height=alt.Step(48)),
-     "Median untracked time and median reported time off, by what participants said")
-st.caption("Blue: time with no GPS record. Dark sliver at the start: time participants said the device was off. "
+            alt.Tooltip("kind:N", title="Type of time"),
+            alt.Tooltip("segment_h:Q", title="Hours in this segment (h)", format=",.0f"),
+            alt.Tooltip("unrecorded:Q", title="Total untracked time (h)", format=",.0f"),
+            alt.Tooltip("declared:Q", title="Total declared reported off (h)", format=",.0f"),
+            alt.Tooltip("covered:Q", title="Reported off counted against untracked (h)", format=",.0f"),
+            alt.Tooltip("unexplained:Q", title="Untracked not explained (h)", format=",.0f"),
+            alt.Tooltip("explained_pct:Q", title="Explained share of untracked time (%)", format=".1f")]
+rem_base = alt.Chart(segments).encode(
+    y=rem_y, x=rem_x, tooltip=rem_tips,
+    color=alt.Color("kind:N", scale=rem_scale, legend=alt.Legend(title="Type of time")),
+    order=alt.Order("kind_order:Q"))
+rem_bars = rem_base.mark_bar(cornerRadius=2)
+compare["label_x"] = 0.0
+rem_labels = alt.Chart(compare).mark_text(align="left", dx=8, fontSize=12, color="#ffffff").encode(
+    y=rem_y,
+    x=alt.X("label_x:Q", scale=alt.Scale(domain=[0, 100], nice=False)),
+    text="label:N")
+show((rem_bars + rem_labels).properties(height=alt.Step(48)),
+     "Share of untracked time explained by reported device-off time versus unexplained untracked time, "
+     "by what participants said")
+st.caption(f"Across all {len(removals_matched):,} matched participants: {covered_total:,.0f} h reported device off, "
+           f"capped at untracked time, explains {overall_explained_pct:.2f}% of {unrecorded_total:,.0f} h untracked. "
+           "Untracked segment is the remaining untracked time not explained by reported removals. "
            "Only participants with both a questionnaire and GPS tracks.")
 
 st.caption("Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
