@@ -52,6 +52,10 @@ st.markdown(f"""
                                overflow: hidden; text-overflow: ellipsis; }}
 .fp-kpi-value {{ color: {INK}; font-size: 1.7rem; font-weight: 600; line-height: 1.45;
                  white-space: nowrap; font-variant-numeric: tabular-nums; }}
+.fp-section {{ color: {INK}; font-size: 1.5rem; font-weight: 600; line-height: 1.25;
+               margin: 2.25rem 0 0.25rem; padding: 0; }}
+.fp-subsection {{ color: {INK}; font-size: 1.05rem; font-weight: 600; line-height: 1.35;
+                  margin: 1.4rem 0 0.3rem; padding: 0; }}
 table.fp-table {{ width: 100%; border-collapse: collapse; margin: 4px 0 18px; }}
 table.fp-table th, table.fp-table td {{ border: none !important; border-bottom: 1px solid {GRID} !important;
     padding: 8px 12px 8px 0; text-align: left; vertical-align: top; color: {INK};
@@ -80,6 +84,14 @@ def html_table(df: pd.DataFrame) -> None:
                 unsafe_allow_html=True)
 
 
+def section(title: str) -> None:
+    st.markdown(f"<h2 class='fp-section'>{escape(title)}</h2>", unsafe_allow_html=True)
+
+
+def subsection(title: str) -> None:
+    st.markdown(f"<h3 class='fp-subsection'>{escape(title)}</h3>", unsafe_allow_html=True)
+
+
 def style(chart):
     return (chart.configure(background="transparent", padding={"top": 20, "right": 16, "left": 8, "bottom": 8})
             .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK, titleColor=INK,
@@ -99,7 +111,6 @@ def pct(part: float, whole: float) -> float:
 
 acc = accuracy_data()
 tq = track_quality()
-quest = questionnaire_data()
 
 # --------------------------------------------------------------------------- #
 # Control: study period only (aligned with Objective 1 toolbar sizing)
@@ -109,6 +120,7 @@ with st.container(border=True):
     st.caption("Filters Tracking coverage and Data quality summary. Questionnaire and Positional accuracy always show all data.")
 years = YEARS if period == "All" else [period]
 scope = " and ".join(YEARS) + " combined" if period == "All" else period
+quest = questionnaire_data(tuple(years))
 
 error = acc["summary"]["Accuracy"]
 precision = acc["summary"]["Precision"]
@@ -125,6 +137,18 @@ lu_share = tq["shares"]["Land use"]
 lu_share = lu_share[lu_share["year"].isin(years)].groupby("category", observed=False)[["records", "hours"]].sum()
 unclassified_records, unclassified_hours = int(lu_share.loc["0", "records"]), float(lu_share.loc["0", "hours"])
 
+# --------------------------------------------------------------------------- #
+# Overview information
+# --------------------------------------------------------------------------- #
+section("Overview information")
+st.caption(f"{scope}. One row is one processed movement segment, not a person, a full trip, or a raw GPS point.")
+kpi_row([
+    ("Total movement segments", f"{n_records:,}", "0 removed by this project"),
+    ("Total tracked IDs", f"{len(person):,}", "no overlap" if len(years) > 1 else ""),
+    ("Total recorded hours", f"{recorded_h:,.0f} h", "Sum of segment durations"),
+    ("Total untracked hours", f"{unrecorded_h:,.0f} h", "Gaps over 5 minutes inside tracks"),
+])
+
 
 def summary_table() -> pd.DataFrame:
     worst_gap = max(
@@ -132,6 +156,15 @@ def summary_table() -> pd.DataFrame:
         for m, p in (("Accuracy", PUBLISHED_ACCURACY), ("Precision", PUBLISHED_PRECISION)))
     logged = int(PUBLISHED_POINTS.loc[years, "logged"].sum())
     analysed = int(PUBLISHED_POINTS.loc[years, "analysed"].sum())
+    if "2018" in years:
+        rainy_missing = quest["missing"][quest["missing"]["Round"] == "Rainy"]["missing_pct"]
+        missing_label = "Unanswered places asked about, rainy round"
+        missing_value = f"{rainy_missing.min():.0f}% to {rainy_missing.max():.0f}% per place asked about"
+        missing_value += " (dry round: 0%)" if "2019" in years else ""
+    else:
+        dry_missing = quest["missing"][quest["missing"]["Round"] == "Dry"]["missing_pct"]
+        missing_label = "Unanswered places asked about, dry round"
+        missing_value = f"{dry_missing.min():.0f}% to {dry_missing.max():.0f}% per place asked about"
     rows = [
         ("Positional accuracy", "Coordinate units and distance method",
          "Decimal degrees (WGS84 assumed), haversine distance", "Recalculated"),
@@ -140,6 +173,7 @@ def summary_table() -> pd.DataFrame:
         ("Missing values", "Empty cells in the track files",
          f"{int(tq['columns']['missing'].sum())} of {tq['checks']['records'] * len(tq['columns']):,} (all files)",
          "Recalculated"),
+        ("Missing values", missing_label, missing_value, "Recalculated"),
         ("Unclassified", "Movement segments with land use '0'",
          f"{unclassified_records:,} ({pct(unclassified_records, n_records):.2f}% of segments, "
          f"{pct(unclassified_hours, recorded_h):.2f}% of recorded hours). Kept as their own category.", "Recalculated"),
@@ -153,6 +187,127 @@ def summary_table() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["Topic", "Measure", "Value", "Source"])
 
 
+section("Data quality summary")
+html_table(summary_table())
+st.caption("Recalculated: from the released files. Published: Pepey et al. (2022).")
+
+# --------------------------------------------------------------------------- #
+# Positional accuracy
+# --------------------------------------------------------------------------- #
+ENV_SCALE = alt.Scale(domain=ENV_ORDER, range=[ENV_COLOR[e] for e in ENV_ORDER])
+
+
+def scatter_panel(env: str) -> alt.LayerChart:
+    limit = 45
+    fixes = acc["sample"][acc["sample"]["Environment"] == env]
+    inside = fixes[(fixes["east_m"].abs() <= limit) & (fixes["north_m"].abs() <= limit)]
+    theta = np.linspace(0, 2 * np.pi, 121)
+    rings = pd.concat([pd.DataFrame({"radius": f"{r} m", "x": r * np.cos(theta), "y": r * np.sin(theta),
+                                     "order": range(len(theta))}) for r in (5, 10, 20)])
+    axis = alt.Axis(values=[-40, -20, 0, 20, 40], grid=False)
+    scale = alt.Scale(domain=[-limit, limit], nice=False)
+    points = alt.Chart(inside).mark_circle(size=18, opacity=0.5, color=ENV_COLOR[env]).encode(
+        x=alt.X("east_m:Q", title="Distance east (m)", scale=scale, axis=axis),
+        y=alt.Y("north_m:Q", title="Distance north (m)", scale=scale, axis=axis),
+        tooltip=[alt.Tooltip("accuracy_m:Q", title="Positional error (m)", format=".1f")])
+    ring_lines = alt.Chart(rings).mark_line(color=INK2, strokeWidth=1, opacity=0.8).encode(
+        x="x:Q", y="y:Q", detail="radius:N", order="order:Q")
+    ring_labels = alt.Chart(pd.DataFrame({"x": [0, 0, 0], "y": [7.5, 12.5, 22.5], "text": ["5", "10", "20 m"]})
+                            ).mark_text(color=INK2, fontSize=11).encode(x="x:Q", y="y:Q", text="text:N")
+    cross = alt.Chart(pd.DataFrame({"x": [0], "y": [0]})).mark_point(
+        shape="cross", size=110, color=INK, filled=True, stroke=CARD_BG, strokeWidth=1, opacity=1).encode(
+        x="x:Q", y="y:Q")
+    return (points + ring_lines + ring_labels + cross).properties(height=300)
+
+
+section("Positional accuracy")
+st.caption("GPS test at one fixed point per environment. Positional error: distance from a fix to the true point. "
+           "Not filtered by study period.")
+kpi_row([(env, f"{error.loc[env, 'mean (m)']:.1f} m",
+          f"{error.loc[env, '% within 10 m']:.0f}% of fixes within 10 m") for env in ENV_ORDER])
+
+subsection("Where the fixes fall around the true point")
+panels = st.columns(len(ENV_ORDER))
+for panel, env in zip(panels, ENV_ORDER):
+    with panel:
+        st.markdown(env)
+        show(scatter_panel(env), f"Scatter of test fixes around the true point in {env}")
+st.caption("Cross: true point. Rings: 5, 10 and 20 m from it. Sample of 1,500 fixes per panel, view cut at 45 m.")
+
+left, right = st.columns(2, gap="large")
+with left:
+    subsection("Share of fixes within a given distance")
+    ecdf = acc["ecdf"][acc["ecdf"]["measure"] == "Accuracy"]
+    lines = alt.Chart(ecdf).mark_line(strokeWidth=2).encode(
+        x=alt.X("distance_m:Q", title="Positional error (m)", scale=alt.Scale(domain=[0, 60], nice=False)),
+        y=alt.Y("share_pct:Q", title="Share of fixes (%)", scale=alt.Scale(domain=[0, 100])),
+        color=alt.Color("Environment:N", scale=ENV_SCALE,
+                        legend=alt.Legend(title="Test environment", symbolStrokeWidth=3, symbolSize=260)),
+        strokeDash=alt.StrokeDash("Environment:N", scale=alt.Scale(
+            domain=ENV_ORDER, range=[ENV_DASH[e] for e in ENV_ORDER]), legend=None),
+        tooltip=[alt.Tooltip("Environment:N", title="Test environment"),
+                 alt.Tooltip("distance_m:Q", title="Positional error (m)"),
+                 alt.Tooltip("share_pct:Q", title="Share of fixes (%)", format=".1f")])
+    thresholds = pd.DataFrame({"distance_m": [5, 10, 20], "label": ["5 m", "10 m", "20 m"]})
+    rules = alt.Chart(thresholds).mark_rule(color=INK2, strokeDash=[4, 3]).encode(x="distance_m:Q")
+    rule_labels = alt.Chart(thresholds).mark_text(align="left", dx=4, dy=-6, color=INK2, fontSize=12).encode(
+        x="distance_m:Q", y=alt.datum(3), text="label:N")
+    show((rules + rule_labels + lines).properties(height=330),
+         "Cumulative share of test fixes by positional error, one line per environment")
+    st.caption(f"Axis cut at 60 m. Largest error: {acc['facts']['max_error_m']:.0f} m.")
+
+with right:
+    subsection("Mean positional error, recalculated vs published")
+    order = [*ENV_ORDER, "All"]
+    val = pd.DataFrame({"Environment": order, "recalculated": error.loc[order, "mean (m)"].to_numpy(),
+                        "published": PUBLISHED_ACCURACY.loc[order, "mean (m)"].to_numpy()})
+    val["label"] = val["recalculated"].map(lambda v: f"{v:.1f} m")
+    y_val = alt.Y("Environment:N", sort=order, title="Test environment", axis=alt.Axis(ticks=False, domain=False))
+    val_tips = [alt.Tooltip("Environment:N", title="Test environment"),
+                alt.Tooltip("recalculated:Q", title="Recalculated error (m)", format=".2f"),
+                alt.Tooltip("published:Q", title="Published error (m)", format=".2f")]
+    val_bars = alt.Chart(val).mark_bar(cornerRadiusEnd=4, height=28).encode(
+        y=y_val,
+        x=alt.X("recalculated:Q", title="Positional error (m)", scale=alt.Scale(
+            domain=[0, float(val[["recalculated", "published"]].to_numpy().max()) * 1.2], nice=False)),
+        color=alt.Color("Environment:N", scale=alt.Scale(
+            domain=order, range=[*(ENV_COLOR[e] for e in ENV_ORDER), INK2]), legend=None),
+        tooltip=val_tips)
+    val_ticks = alt.Chart(val).mark_tick(color=INK, thickness=3, size=40).encode(
+        y=y_val, x="published:Q", tooltip=val_tips)
+    val_labels = alt.Chart(val).mark_text(align="left", dx=9, color=INK, fontSize=13).encode(
+        y=y_val, x="recalculated:Q", text="label:N")
+    show((val_bars + val_ticks + val_labels).properties(height=330),
+         "Recalculated and published mean positional error by environment")
+    st.caption("Bar: recalculated. Dark tick: published (S2 Table, Pepey et al. 2022).")
+
+subsection("Mean positional error of each GPS device")
+y_env = alt.Y("Environment:N", sort=ENV_ORDER, title="Test environment", axis=alt.Axis(ticks=False, domain=False))
+dots = alt.Chart(acc["device"]).mark_circle(size=150, opacity=0.9, stroke=CARD_BG, strokeWidth=2).encode(
+    y=y_env,
+    x=alt.X("accuracy_mean_m:Q", title="Positional error (m)",
+            scale=alt.Scale(domain=[0, float(acc["device"]["accuracy_mean_m"].max()) * 1.1], nice=False)),
+    color=alt.Color("Environment:N", scale=ENV_SCALE, legend=None),
+    tooltip=[alt.Tooltip("Environment:N", title="Test environment"), alt.Tooltip("Device:N", title="GPS device"),
+             alt.Tooltip("accuracy_mean_m:Q", title="Positional error (m)", format=".1f"),
+             alt.Tooltip("fixes:Q", title="Number of fixes (count)", format=",")])
+pooled = pd.DataFrame({"Environment": ENV_ORDER, "mean_m": error.loc[ENV_ORDER, "mean (m)"].to_numpy()})
+ticks = alt.Chart(pooled).mark_tick(color=INK, thickness=3, size=34).encode(
+    y=y_env, x="mean_m:Q", tooltip=[alt.Tooltip("mean_m:Q", title="Positional error (m)", format=".1f")])
+show((dots + ticks).properties(height=60 + 46 * len(ENV_ORDER)),
+     "Mean positional error of each tested device, grouped by environment")
+st.caption("One dot: one GPS device. Dark tick: mean of all devices.")
+
+subsection("Accuracy and precision by environment")
+html_table(pd.DataFrame({
+    "Test environment": order,
+    "Accuracy, recalculated (m)": [f"{error.loc[e, 'mean (m)']:.1f}" for e in order],
+    "Accuracy, published (m)": [f"{PUBLISHED_ACCURACY.loc[e, 'mean (m)']:.1f}" for e in order],
+    "Precision, recalculated (m)": [f"{precision.loc[e, 'mean (m)']:.1f}" for e in order],
+    "Precision, published (m)": [f"{PUBLISHED_PRECISION.loc[e, 'mean (m)']:.1f}" for e in order],
+}))
+st.caption("Accuracy: mean distance to the true point. Precision: mean distance to the average of all fixes.")
+
 # --------------------------------------------------------------------------- #
 # Tracking coverage
 # --------------------------------------------------------------------------- #
@@ -160,7 +315,7 @@ GAP_BANDS = ["Under 1 day", "1 to 3 days", "3 to 7 days", "1 to 2 weeks", "Over 
 YEAR_SCALE = alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years])
 YEAR_LEGEND = alt.Legend(title="Study year", symbolType="square")
 
-st.subheader("Tracking coverage")
+section("Tracking coverage")
 st.caption(f"{scope}. Untracked period: a gap of more than 5 minutes between two segments of the same track.")
 median_gap = f"median {holes['hole_h'].median() / 24:.1f} days" if len(holes) else "none in this selection"
 kpi_row([
@@ -173,7 +328,7 @@ kpi_row([
 
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown("**Recorded and untracked time inside tracks**")
+    subsection("Recorded and untracked time inside tracks")
     totals = (gap_totals.groupby("year")[["recorded_h", "unrecorded_h"]].sum()
               .reindex(years).fillna(0).rename_axis("year").reset_index())
     time_long = totals.melt("year", ["recorded_h", "unrecorded_h"], var_name="kind", value_name="hours")
@@ -197,7 +352,7 @@ with left:
     st.caption("Percentages: share of that year's track time.")
 
 with right:
-    st.markdown("**Number of untracked periods by length**")
+    subsection("Number of untracked periods by length")
     if holes.empty:
         st.caption("No untracked period in this selection.")
     else:
@@ -223,14 +378,14 @@ with right:
 # --------------------------------------------------------------------------- #
 # Questionnaire
 # --------------------------------------------------------------------------- #
-st.subheader("Questionnaire")
-st.caption("Always shows both study rounds: rainy (2018, IDs `G...`) and dry (2019, IDs `G_II_...`). No ID is in both.")
+section("Questionnaire")
+st.caption(f"{scope}. Rainy round (2018) uses IDs `G...`; dry round (2019) uses IDs `G_II_...`. No ID is in both.")
 
-st.markdown("**Tracked IDs with a questionnaire and with GPS tracks**")
+subsection("Tracked IDs with a questionnaire and with GPS tracks")
 html_table(quest["link"].set_index("Study period").T.reset_index(names="Group of IDs"))
 
 rf = quest["removal_facts"]
-st.markdown("**Did participants say they took the GPS device off?**")
+subsection("Did participants say they took the GPS device off?")
 kpi_row([
     ("Took it off at least once", f"{pct(rf['with_removal'], rf['participants']):.0f}%",
      f"{rf['with_removal']} of {rf['participants']} participants"),
@@ -241,28 +396,35 @@ kpi_row([
 
 Y_LABEL_WIDTH = 190  # same label column on both charts, so their bars start at the same x
 
-rainy = quest["missing"][quest["missing"]["Round"] == "Rainy"].sort_values("missing_pct", ascending=False).copy()
-rainy["label"] = rainy["missing_pct"].map(lambda v: f"{v:.0f}%")
-rainy["high"] = rainy["missing_pct"] >= 90
-n_high = int(rainy["high"].sum())
-st.markdown(f"**Rainy round: {n_high} of {len(rainy)} visit questions were almost never answered**")
-miss_y = alt.Y("question:N", sort=rainy["question"].tolist(), title="Place asked about",
+shown_round = "Rainy" if "2018" in years else "Dry"
+missing = (quest["missing"][quest["missing"]["Round"] == shown_round]
+           .sort_values("missing_pct", ascending=False).copy())
+missing["label"] = missing["missing_pct"].map(lambda v: f"{v:.0f}%")
+missing["high"] = missing["missing_pct"] >= 90
+n_high = int(missing["high"].sum())
+subsection(f"{shown_round} round: {n_high} of {len(missing)} places asked about had almost all answers missing")
+miss_y = alt.Y("question:N", sort=missing["question"].tolist(), title="Place asked about",
                axis=alt.Axis(ticks=False, domain=False, labelPadding=8, labelOverlap=False, minExtent=Y_LABEL_WIDTH))
 miss_x = alt.X("missing_pct:Q", title="Share of participants with no answer (%)",
                scale=alt.Scale(domain=[0, 108], nice=False),
                axis=alt.Axis(values=[0, 25, 50, 75, 100], grid=True, domain=False, ticks=False))
 miss_tips = [alt.Tooltip("question:N", title="Place asked about"),
              alt.Tooltip("missing_pct:Q", title="Share with no answer (%)", format=".1f")]
-miss_bars = alt.Chart(rainy).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}).encode(
+miss_bars = alt.Chart(missing).mark_bar(cornerRadiusEnd=4, height={"band": 0.7}).encode(
     y=miss_y, x=miss_x, tooltip=miss_tips,
     color=alt.condition("datum.high", alt.value(BLUE), alt.value(PALE)))
-miss_labels = alt.Chart(rainy).mark_text(align="left", dx=6, fontSize=13).encode(
+miss_labels = alt.Chart(missing).mark_text(align="left", dx=6, fontSize=13).encode(
     y=miss_y, x=miss_x, text="label:N",
     color=alt.condition("datum.high", alt.value(INK), alt.value(INK2)))
 show((miss_bars + miss_labels).properties(height=alt.Step(28)),
-     "Share of rainy-round participants with no answer, per visit question")
-st.caption(f"Blue: 90% or more left blank. {quest['rounds'].get('Rainy', 0)} rainy-round participants. "
-           f"Dry round ({quest['rounds'].get('Dry', 0)} participants): every question answered.")
+     f"Share of {shown_round.lower()}-round participants with no answer, per place asked about")
+if shown_round == "Rainy":
+    missing_note = f"Blue: 90% or more left blank. {quest['rounds'].get('Rainy', 0)} rainy-round participants."
+    if "2019" in years:
+        missing_note += f" Dry round ({quest['rounds'].get('Dry', 0)} participants): every place asked about was answered."
+else:
+    missing_note = f"{quest['rounds'].get('Dry', 0)} dry-round participants: every place asked about was answered."
+st.caption(missing_note)
 
 compare = quest["removals"].groupby("group").agg(
     participants=("ID", "size"), declared=("declared_h", "median"), unrecorded=("unrecorded_h", "median")).reset_index()
@@ -271,7 +433,7 @@ compare["group"] = compare["group"].replace({"Declared a removal": "Said they to
 compare["row"] = [f"{g} ({n})" for g, n in zip(compare["group"], compare["participants"])]
 compare["label"] = [f"{u:,.0f} h with no GPS record   ·   reported off: {d:,.0f} h"
                     for u, d in zip(compare["unrecorded"], compare["declared"])]
-st.markdown("**Untracked time is far longer than the time participants said the device was off**")
+subsection("Untracked time is far longer than the time participants said the device was off")
 rem_y = alt.Y("row:N", sort=compare.sort_values("unrecorded", ascending=False)["row"].tolist(),
               title="What participants said (count)",
               axis=alt.Axis(ticks=False, domain=False, labelPadding=8, minExtent=Y_LABEL_WIDTH))
