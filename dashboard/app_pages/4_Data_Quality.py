@@ -15,7 +15,7 @@ from lib.data import require_datasets
 from lib.data_quality import (
     ENV_ORDER, YEARS, accuracy_data, questionnaire_data, track_quality,
 )
-from lib.ui import page_header, sidebar_status
+from lib.ui import page_header, sidebar_status, sticky_filters
 
 st.set_page_config(page_title="Objective 4: Data Quality", page_icon=":material/fact_check:", layout="wide")
 sidebar_status()
@@ -111,9 +111,19 @@ acc = accuracy_data()
 tq = track_quality()
 
 # --------------------------------------------------------------------------- #
-# Control: study period only
+# Control: Study period only (sticky bordered bar matching Obj 1 to 3)
 # --------------------------------------------------------------------------- #
-period = st.segmented_control("Study period", ["All", *YEARS], default="All") or "All"
+sticky_filters("dq_filters")
+with st.container(border=True, key="dq_filters"):
+    period = st.segmented_control(
+        "Study period",
+        ["All", *YEARS],
+        default="All",
+        required=True,
+        width="stretch",
+        help="2018 and 2019 are separate study years; tracked IDs are not linked across years.",
+    )
+period = period or "All"
 years = YEARS if period == "All" else [period]
 scope = " and ".join(YEARS) + " combined" if period == "All" else period
 quest = questionnaire_data(tuple(years))
