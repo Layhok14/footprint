@@ -18,7 +18,7 @@ from lib.land_use import (
     load_records,
     map_cells,
 )
-from lib.ui import caveat, page_header, sidebar_status
+from lib.ui import page_header, sidebar_status
 
 st.set_page_config(
     page_title="Objective 2: Land-use map",
@@ -32,7 +32,6 @@ page_header(
     "Land-use map",
     "How is recorded movement distributed across land-use categories in Kaev Seima, Mondulkiri?",
 )
-caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #

@@ -11,13 +11,6 @@ def page_header(objective: str, title: str, question: str) -> None:
     st.markdown(f"**Question.** {question}")
 
 
-def caveat() -> None:
-    st.caption(
-        "Unit of analysis: each row is one processed movement segment, "
-        "not a person, not a trip, and not a raw GPS fix."
-    )
-
-
 def planned(items: list[str]) -> None:
     st.subheader("Planned for this page")
     for item in items:

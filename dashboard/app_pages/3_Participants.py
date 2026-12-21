@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import caveat, page_header, sidebar_status
+from lib.ui import page_header, sidebar_status
 
 st.set_page_config(page_title="Objective 3: Participants", page_icon=":material/group:", layout="wide")
 sidebar_status()
@@ -25,7 +25,6 @@ page_header(
     "How do movement characteristics (duration, segment length, and speed) vary across "
     "individual participants when accounting for unequal observation coverage?",
 )
-caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #
