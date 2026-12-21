@@ -18,7 +18,7 @@ from lib.land_use import (
     load_records,
     map_cells,
 )
-from lib.ui import page_header, sticky_filters
+from lib.ui import box_legend_html, page_header, sticky_filters
 
 st.set_page_config(
     page_title="Objective 2: Land-use map",
@@ -74,15 +74,6 @@ if summary.empty:
     st.stop()
 
 present_labels = [label for label in labels if label in set(summary["land_use"])]
-total_segments = int(summary["records"].sum())
-total_hours = float(summary["hours"].sum())
-scope_period = "2018 and 2019 combined" if period == "All" else period
-scope_day = "day and night" if day == "All" else day.lower()
-
-st.caption(
-    f"Showing {scope_period} ({scope_day}): {total_segments:,} movement segments, "
-    f"{total_hours:,.0f} recorded hours."
-)
 
 # --------------------------------------------------------------------------- #
 # Shared colour key
@@ -134,7 +125,7 @@ st.caption(
 # Row 3: three box plots
 # --------------------------------------------------------------------------- #
 st.subheader("Segment distributions by land-use category")
-st.caption("Boxes span the 25th to 75th percentile, dark lines mark medians, and whiskers span the 5th to 95th percentile.")
+st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
 
 for panel, measure in zip(st.columns(3, gap="small"), BOX_AXES):
     with panel:

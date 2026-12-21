@@ -58,8 +58,9 @@ Always use **sentence case** and always label **both** axes. Do not leave an axi
 Other chart checks:
 
 - **Five chart elements.** Check every plot for: title (or caption), labeled axes, units, legend/key (when color or shape encodes a variable not already on an axis), and useful annotations (direct labels, medians, or threshold rules).
-- **Log-scale axes.** Match the axis title to the tick values. On a log-spaced axis showing raw units (`0.01`, `0.1`, `1`, `10`), label the axis `Measure (unit)` (e.g., `Duration (h)`) and explain the scale in plain words in the chart subtitle or caption: `"Log scale (each step is 10x larger)"`. Never stack parentheses like `Duration (h) (log scale)` or `Median (Duration (h))`. Only use `log10(Measure / unit)` if values themselves are pre-transformed.
-- **Readable font sizes.** Use one scale across charts: title `15 px`, subtitle `12 px`, axis titles `13 px`, tick and legend labels `12 px`, direct annotations `12 px` (secondary labels like Q1/Q3 `11 px`).
+- **Uniform chart title formula.** Use **`<What is measured> by <group> [context phrase] [using log scale]`** in plain sentence case with no units or double parentheses in the title (units live on the axes). Examples: `Segments by study period`, `Segment duration by time of day using log scale`, `Share of segments by speed during the day using log scale`, `Share of segments by speed at night using log scale`, `Segment speed by land-use category`.
+- **Log-scale axes.** Match the axis title to the tick values. On a log-spaced axis showing raw units (`0.01`, `0.1`, `1`, `10`), label the axis `Measure (unit)` (e.g., `Duration (h)`) and write `using log scale` in the **chart title** (not the axis title, and avoid extra parentheses). Never stack parentheses like `Duration (h) (log scale)` or `Median (Duration (h))`. Only use `log10(Measure / unit)` if values themselves are pre-transformed.
+- **Readable font sizes and centered titles.** Center every chart title (`anchor = "middle"`). Prefer one concise title instead of a separate subtitle so side-by-side charts stay aligned. Use one scale across all pages: title `15 px`, axis titles `13 px`, tick and legend labels `12 px`, direct annotations `12 px` (secondary labels like Q1/Q3 `11 px`).
 - **Prevent clipping and label overlap (including with sidebar open).** Use uniform spacing across every plot:
 
 | Element spacing | Rule | Purpose |
@@ -198,6 +199,6 @@ Apply the general rules above to every page, plus these page-specific changes:
 - The filter row matches the **Filter row** rules: `required=True` on both controls, pinned with `sticky_filters()`, and checked by scrolling to the last chart and clicking a filter.
 - Colors match the Objective 1 baseline palette and adapt to `night_mode`.
 - Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels (check with the sidebar open).
-- No stacked parentheses in axis titles or tooltips; log-spaced axes note the scale in the subtitle or caption.
+- No double parentheses in chart titles, axis titles, or tooltips; log-spaced axes note `using log scale` in the chart title.
 - No nested cards, no filler KPI subtitles, no em-dashes or en-dashes, no emojis in headings, and KPI boxes share one height with single-line numbers.
 - Text-heavy tables are visible under a clear heading, unboxed (no `.table-wrap` or `st.expander`), and wrap cleanly without cut-off sentences.

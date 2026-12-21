@@ -46,9 +46,9 @@ BOX_AXES = {
 }
 # Short enough to fit a third of the screen; the y axis names the land-use category.
 BOX_TITLES = {
-    "Duration": "Segment duration",
-    "Distance": "Segment distance",
-    "Speed": "Segment speed",
+    "Duration": "Segment duration by land-use category",
+    "Distance": "Segment distance by land-use category",
+    "Speed": "Segment speed by land-use category",
 }
 # Text colour for percentage labels inside stacked bars (dark ink on yellow/light grey for contrast).
 LABEL_INK = {
@@ -78,7 +78,7 @@ def _style(chart: alt.TopLevelMixin) -> alt.TopLevelMixin:
                             domainColor=t["grid"], tickColor=t["grid"], labelFontSize=12,
                             titleFontSize=13, titleFontWeight="normal", titlePadding=6)
             .configure_title(color=t["ink"], subtitleColor=t["ink2"], fontSize=15, fontWeight=600,
-                             subtitleFontSize=12, anchor="start", frame="bounds", offset=10))
+                             subtitleFontSize=12, anchor="middle", frame="bounds", offset=12))
 
 
 def _color(labels: list[str]) -> alt.Color:
@@ -163,12 +163,14 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
     y = alt.Y("category:N", sort=[name(x) for x in shown], title=CATEGORY,
               scale=alt.Scale(paddingInner=.3, paddingOuter=.15),
               axis=alt.Axis(labelLimit=95, labelPadding=6, ticks=False, domain=False))
-    x_scale = alt.Scale(domain=[0, float(stats["p95"].max()) * 1.05], nice=False)
+    x_max = float(max(stats["p95"].max(), stats["mean"].max() if "mean" in stats else 0)) * 1.08
+    x_scale = alt.Scale(domain=[0, x_max], nice=False)
     tips = [alt.Tooltip("category:N", title=CATEGORY),
             alt.Tooltip("records:Q", title="Number of segments (count)", format=",d"),
             alt.Tooltip("p05:Q", title=f"5th percentile ({unit})", format=",.2f"),
             alt.Tooltip("q1:Q", title=f"25th percentile ({unit})", format=",.2f"),
             alt.Tooltip("median:Q", title=f"Median ({unit})", format=",.2f"),
+            alt.Tooltip("mean:Q", title=f"Mean ({unit})", format=",.2f"),
             alt.Tooltip("q3:Q", title=f"75th percentile ({unit})", format=",.2f"),
             alt.Tooltip("p95:Q", title=f"95th percentile ({unit})", format=",.2f")]
     base = alt.Chart(stats).encode(y=y, tooltip=tips)
@@ -179,7 +181,10 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
             for p in ("p05", "p95")]
     box = base.mark_bar(cornerRadius=3, opacity=.9).encode(x="q1:Q", x2="q3:Q", color=_color(shown))
     median = base.mark_tick(color=t["ink"], thickness=3).encode(x="median:Q")
-    chart = alt.layer(whisker, *caps, box, median).properties(
+    mean_dot = base.mark_point(
+        shape="diamond", size=65, filled=True, color="#ffffff", stroke=t["ink"], strokeWidth=1.4
+    ).encode(x="mean:Q")
+    chart = alt.layer(whisker, *caps, box, median, mean_dot).properties(
         height=height, title=BOX_TITLES[measure])
     return _style(chart)
 
@@ -294,8 +299,8 @@ def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple
 
 def map_title() -> None:
     t = tokens()
-    st.markdown(f'<div style="text-align:left;font-size:15px;font-weight:600;color:{t["ink"]};'
-                f'margin:0 0 8px 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div style="text-align:center;font-size:15px;font-weight:600;color:{t["ink"]};'
+                f'margin:0 0 8px">{MAP_TITLE}</div>', unsafe_allow_html=True)
 
 
 def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 440,

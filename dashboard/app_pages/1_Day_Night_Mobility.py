@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import page_header, sticky_filters
+from lib.ui import box_legend_html, page_header, sticky_filters
 
 st.set_page_config(
     page_title="Objective 1: Day and night mobility", page_icon="", layout="wide"
@@ -117,7 +117,7 @@ def counts_chart(frame: pd.DataFrame) -> alt.Chart:
         .properties(
             height=300,
             padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
-            title=alt.Title("Segments by time of day and study year", color=INK),
+            title=alt.Title("Segments by time of day and study year", anchor="middle", fontSize=15, color=INK),
         )
         .add_params(select, hover)
     )
@@ -149,7 +149,7 @@ def box_stats(frame: pd.DataFrame) -> pd.DataFrame:
                     "mean": positive.mean(),
                     "positive_records": len(positive),
                     "median_txt": (
-                        f"med {median:,.3f}" if median < 1 else f"med {median:,.2f}"
+                        f"median = {median:,.3f}" if median < 1 else f"median = {median:,.2f}"
                     ),
                     "q1_txt": f"{q1:,.3f}" if q1 < 1 else f"{q1:,.2f}",
                     "q3_txt": f"{q3:,.3f}" if q3 < 1 else f"{q3:,.2f}",
@@ -290,11 +290,9 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
                 height=alt.Step(115),
                 padding={"top": 12, "right": 16, "left": 8, "bottom": 8},
                 title=alt.Title(
-                    f"{label} distribution",
-                    subtitle="Log scale (each step is 10x larger); diamond marks mean",
+                    f"Segment {label.split(' (')[0].lower()} by time of day using log scale",
+                    anchor="middle",
                     fontSize=15,
-                    subtitleFontSize=12,
-                    subtitleColor=INK2,
                     color=INK,
                     offset=10,
                 ),
@@ -417,17 +415,16 @@ def period_distribution_charts(
             .add_params(nearest)
         )
 
+        time_phrase = "during the day" if day == "Day" else "at night"
         charts[day] = (
             (areas + lines + points)
             .properties(
                 height=260,
                 padding={"top": 12, "right": 16, "left": 8, "bottom": 8},
                 title=alt.Title(
-                    f"{day}: {measure_label}",
-                    subtitle="Log scale (each step is 10x larger)",
+                    f"Share of segments by {measure_label.split(' (')[0].lower()} {time_phrase} using log scale",
+                    anchor="middle",
                     fontSize=15,
-                    subtitleFontSize=12,
-                    subtitleColor=INK2,
                     color=INK,
                     offset=10,
                 ),
@@ -477,13 +474,6 @@ if frame.empty:
     st.warning("No records match the current filters.")
     st.stop()
 
-scope_period = "2018 and 2019 combined" if year_filter == "All" else year_filter
-scope_day = "day and night" if period == "All" else period.lower()
-st.caption(
-    f"Showing {scope_period} ({scope_day}): {len(frame):,} movement segments, "
-    f"{frame['Duration_h'].sum():,.0f} recorded hours."
-)
-
 # --------------------------------------------------------------------------- #
 # Charts: segment counts + distributions for all three measures
 # --------------------------------------------------------------------------- #
@@ -495,6 +485,7 @@ st.altair_chart(counts_chart(frame), width="stretch")
 for column, label in MEASURES:
     st.subheader(label)
     if label in box_charts:
+        st.markdown(box_legend_html("Whiskers (1.5 x IQR)", show_mean=True), unsafe_allow_html=True)
         st.altair_chart(box_charts[label], width="stretch")
     else:
         st.info(f"No positive records for {label}.")
