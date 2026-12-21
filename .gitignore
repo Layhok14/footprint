@@ -18,3 +18,6 @@ datasets/.ipynb_checkpoints/
 **/ .ipynb_checkpoints/
 docs/proposal.pdf
 *.pdf
+*.aux
+*.tex
+*.pdf
