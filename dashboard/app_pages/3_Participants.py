@@ -118,16 +118,40 @@ def compute_participant_data(years: tuple[str, ...], daynight: str) -> tuple[pd.
     frame["year"] = frame["year"].astype(str)
     frame["ID"] = frame["ID"].astype(str)
     frame["pid"] = frame["year"] + ":" + frame["ID"]
+    frame["dur_min"] = frame["Duration_h"] * 60.0
+    frame["len_m"] = frame["Length_km"] * 1000.0
     grouped = frame.groupby("pid", sort=False)
     summary = grouped.agg(
         year=("year", "first"), ID=("ID", "first"), records=("pid", "size"),
-        recorded_h=("Duration_h", "sum"), total_km=("Length_km", "sum"), med_speed_kmh=("Speed_km_h", "median"),
+        recorded_h=("Duration_h", "sum"), total_km=("Length_km", "sum"),
+        med_dur_min=("dur_min", "median"), med_len_m=("len_m", "median"),
+        med_speed_kmh=("Speed_km_h", "median"),
     ).reset_index()
     summary["p90_speed_kmh"] = summary["pid"].map(grouped["Speed_km_h"].quantile(0.90))
     summary["km_per_h"] = np.where(summary["recorded_h"] > 0, summary["total_km"] / summary["recorded_h"], np.nan)
     summary["low_coverage"] = (summary["recorded_h"] < MIN_RECORDED_H) | (summary["records"] < MIN_SEGMENTS)
     summary["coverage_label"] = np.where(summary["low_coverage"], COVERAGE_ORDER[1], COVERAGE_ORDER[0])
-    pooled = {"median_speed_kmh": float(frame["Speed_km_h"].median())}
+
+    dist_rows = []
+    for measure_label, unit, seg_col, id_col in [
+        ("Duration (min)", "min", "dur_min", "med_dur_min"),
+        ("Length (m)", "m", "len_m", "med_len_m"),
+        ("Speed (km/h)", "km/h", "Speed_km_h", "med_speed_kmh"),
+    ]:
+        for level, vals in [
+            ("Tracked IDs (medians)", summary[id_col].dropna()),
+            ("All segments (pooled)", frame[seg_col].dropna()),
+        ]:
+            if vals.empty:
+                continue
+            p05, q1, med, q3, p95 = vals.quantile([0.05, 0.25, 0.50, 0.75, 0.95])
+            dist_rows.append({
+                "measure": measure_label, "unit": unit, "level": level,
+                "p05": float(p05), "q1": float(q1), "median": float(med),
+                "q3": float(q3), "p95": float(p95), "count": int(len(vals)),
+            })
+
+    pooled = {"median_speed_kmh": float(frame["Speed_km_h"].median()), "dist": pd.DataFrame(dist_rows)}
     return summary.sort_values(["year", "ID"]).reset_index(drop=True), pooled
 
 
@@ -287,6 +311,60 @@ html_table(pd.DataFrame([
     ("Ranking", "Tracked IDs are not ranked as more or less mobile.",
      f"Raw totals mostly reflect recorded time (ρ = {rho_raw:.2f})."),
 ], columns=["Decision", "What we did", "Why"]))
+
+# --------------------------------------------------------------------------- #
+# Tracked-ID vs. pooled segment distributions
+# --------------------------------------------------------------------------- #
+LEVEL_ORDER = ["Tracked IDs (medians)", "All segments (pooled)"]
+LEVEL_COLORS = [BLUE, ORANGE]
+dist_df = pooled["dist"]
+
+st.subheader("Tracked-ID vs. pooled segment distributions")
+st.caption(
+    "Each tracked ID counts once in blue (per-ID median); every segment counts equally in orange (pooled). "
+    "Boxes span Q1 to Q3, dark ticks mark medians, and whiskers span the 5th to 95th percentile."
+)
+for col_ui, (measure_label, unit) in zip(
+    st.columns(3, gap="small"),
+    [("Duration (min)", "min"), ("Length (m)", "m"), ("Speed (km/h)", "km/h")],
+):
+    part = dist_df[dist_df["measure"] == measure_label]
+    if part.empty:
+        continue
+    x_max = float(part["p95"].max()) * 1.08 or 1.0
+    y_enc = alt.Y(
+        "level:N", sort=LEVEL_ORDER, title="Aggregation level",
+        scale=alt.Scale(paddingInner=0.45, paddingOuter=0.45),
+        axis=alt.Axis(labelLimit=130, ticks=False, domain=False),
+    )
+    tips = [
+        alt.Tooltip("level:N", title="Aggregation level"),
+        alt.Tooltip("count:Q", title="Number of observations (count)", format=","),
+        alt.Tooltip("p05:Q", title=f"P05 ({unit})", format=",.2f"),
+        alt.Tooltip("q1:Q", title=f"Q1 ({unit})", format=",.2f"),
+        alt.Tooltip("median:Q", title=f"Median ({unit})", format=",.2f"),
+        alt.Tooltip("q3:Q", title=f"Q3 ({unit})", format=",.2f"),
+        alt.Tooltip("p95:Q", title=f"P95 ({unit})", format=",.2f"),
+    ]
+    base = alt.Chart(part).encode(y=y_enc, tooltip=tips)
+    whisker = base.mark_rule(color=INK2, strokeWidth=1.6).encode(
+        x=alt.X("p05:Q", title=measure_label, scale=alt.Scale(domain=[0, x_max], nice=False),
+                axis=alt.Axis(tickCount=4)),
+        x2="p95:Q",
+    )
+    caps = [base.mark_tick(color=INK2, size=12, thickness=1.6).encode(x=f"{p}:Q") for p in ("p05", "p95")]
+    box = base.mark_bar(size=22, cornerRadius=3, opacity=0.9).encode(
+        x="q1:Q", x2="q3:Q",
+        color=alt.Color("level:N", scale=alt.Scale(domain=LEVEL_ORDER, range=LEVEL_COLORS), legend=None),
+    )
+    med = base.mark_tick(color=INK, size=24, thickness=2.6).encode(x="median:Q")
+    med_txt = base.mark_text(dy=-18, fontSize=11, fontWeight="bold", color=INK).encode(
+        x="median:Q", text=alt.Text("median:Q", format=",.2f"),
+    )
+    with col_ui:
+        st.markdown(f"**{measure_label}**")
+        show(alt.layer(whisker, *caps, box, med, med_txt).properties(height=alt.Step(76)),
+             f"Tracked-ID medians vs pooled segment distribution for {measure_label.lower()}")
 
 # --------------------------------------------------------------------------- #
 # Cohort distribution by study period

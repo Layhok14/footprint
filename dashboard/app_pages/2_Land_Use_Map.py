@@ -107,6 +107,10 @@ with st.container(border=True):
 # --------------------------------------------------------------------------- #
 with st.container(border=True):
     render_map(periods, day_night, present_labels, height=440)
+st.caption(
+    "WGS84 assumed. Finite coordinates within ±180° lon / ±90° lat; cells with fewer than 5 tracked IDs hidden. "
+    "Shows processed segments, not unique destinations or complete routes."
+)
 
 # --------------------------------------------------------------------------- #
 # Row 3: three box plots
