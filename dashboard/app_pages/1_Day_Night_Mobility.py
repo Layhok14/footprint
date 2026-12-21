@@ -172,6 +172,9 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
         if part.empty:
             continue
 
+        unit = label.split("(")[-1].rstrip(")") if "(" in label else ""
+        unit_suffix = f" ({unit})" if unit else ""
+
         x_min = float(part[["lo", "mean"]].min().min()) * 0.85
         x_max = float(part[["hi", "mean"]].max().max()) * 1.18
         if x_min <= 0:
@@ -181,14 +184,14 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
         zoom = alt.selection_interval(bind="scales", encodings=["x"])
         tooltip = [
             alt.Tooltip("DayNight:N", title="Time of day"),
-            alt.Tooltip("median:Q", title=f"Median ({label})", format=",.4f"),
-            alt.Tooltip("mean:Q", title=f"Mean ({label})", format=",.4f"),
-            alt.Tooltip("q1:Q", title="Q1 (25%)", format=",.4f"),
-            alt.Tooltip("q3:Q", title="Q3 (75%)", format=",.4f"),
-            alt.Tooltip("iqr:Q", title="IQR", format=",.4f"),
-            alt.Tooltip("lo:Q", title="Lower whisker", format=",.4f"),
-            alt.Tooltip("hi:Q", title="Upper whisker", format=",.4f"),
-            alt.Tooltip("positive_records:Q", title="Positive segments (count)", format=","),
+            alt.Tooltip("median:Q", title=f"Median{unit_suffix}", format=",.4f"),
+            alt.Tooltip("mean:Q", title=f"Mean{unit_suffix}", format=",.4f"),
+            alt.Tooltip("q1:Q", title=f"Q1{unit_suffix}", format=",.4f"),
+            alt.Tooltip("q3:Q", title=f"Q3{unit_suffix}", format=",.4f"),
+            alt.Tooltip("iqr:Q", title=f"IQR{unit_suffix}", format=",.4f"),
+            alt.Tooltip("lo:Q", title=f"Lower whisker{unit_suffix}", format=",.4f"),
+            alt.Tooltip("hi:Q", title=f"Upper whisker{unit_suffix}", format=",.4f"),
+            alt.Tooltip("positive_records:Q", title="Number of positive segments (count)", format=","),
         ]
         base = alt.Chart(part).encode(
             x=alt.X("lo:Q"),
@@ -206,7 +209,7 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
         lo_cap = base.mark_tick(size=18, thickness=1.8, color=INK2).encode(x="lo:Q")
         hi_cap = base.mark_tick(size=18, thickness=1.8, color=INK2).encode(x="hi:Q")
         box = base.mark_bar(
-            size=38,
+            size=30,
             cornerRadius=4,
             stroke=INK,
             strokeWidth=1.0,
@@ -223,7 +226,7 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
                 legend=None,
             ),
         )
-        median = base.mark_tick(size=40, thickness=3.2, color=INK).encode(x="median:Q")
+        median = base.mark_tick(size=32, thickness=3.0, color=INK).encode(x="median:Q")
         mean_dot = base.mark_point(
             shape="diamond",
             size=70,
@@ -233,15 +236,15 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
             strokeWidth=1.4,
         ).encode(x="mean:Q")
         median_label = base.mark_text(
-            dy=-28,
+            dy=-25,
             fontSize=12,
             fontWeight="bold",
             color=INK,
         ).encode(x="median:Q", text="median_txt:N")
-        q1_label = base.mark_text(dy=29, fontSize=10, color=INK2).encode(
+        q1_label = base.mark_text(dy=26, fontSize=11, color=INK2).encode(
             x="q1:Q", text="q1_txt:N"
         )
-        q3_label = base.mark_text(dy=29, fontSize=10, color=INK2).encode(
+        q3_label = base.mark_text(dy=26, fontSize=11, color=INK2).encode(
             x="q3:Q", text="q3_txt:N"
         )
         panels[label] = (
@@ -266,26 +269,40 @@ def distribution_charts(frame: pd.DataFrame) -> dict[str, alt.Chart]:
                         gridDash=[2, 2],
                         tickCount=5,
                         labelColor=INK,
-                        titleColor=INK,
+                        titleColor=INK2,
+                        labelFontSize=12,
+                        titleFontSize=13,
+                        titlePadding=8,
                     ),
-                    title=f"{label} (log scale)",
+                    title=label,
                 ),
                 y=alt.Y(
                     "DayNight:N",
                     title="Time of day",
                     sort=days,
+                    scale=alt.Scale(paddingInner=0.55, paddingOuter=0.5),
                     axis=alt.Axis(
                         labelFontSize=12,
                         labelFontWeight="bold",
                         labelColor=INK,
-                        titleColor=INK,
+                        titleColor=INK2,
+                        titleFontSize=13,
+                        titlePadding=10,
                     ),
                 ),
             )
             .properties(
-                height=260,
-                padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
-                title=alt.Title(f"{label} distribution (diamond = mean)", color=INK),
+                height=alt.Step(115),
+                padding={"top": 12, "right": 16, "left": 8, "bottom": 8},
+                title=alt.Title(
+                    f"{label} distribution",
+                    subtitle="Log scale (each step is 10x larger); diamond marks mean",
+                    fontSize=15,
+                    subtitleFontSize=12,
+                    subtitleColor=INK2,
+                    color=INK,
+                    offset=10,
+                ),
             )
             .add_params(hover, zoom)
         )
@@ -336,21 +353,24 @@ def period_distribution_charts(
 
         legend_sel = alt.selection_point(fields=["year"], bind="legend")
         nearest = alt.selection_point(nearest=True, on="pointerover", empty=False)
-        y_title = "Share of movement segments (%)"
+        y_title = "Share of segments (%)"
         y_max = min(100.0, float(data["pct"].max()) * 1.15) if not data.empty else 100.0
 
         base = alt.Chart(data).encode(
             x=alt.X(
                 "value:Q",
                 scale=alt.Scale(type="log", nice=True),
-                title=f"{measure_label} (log scale)",
+                title=measure_label,
                 axis=alt.Axis(
                     grid=True,
                     gridColor=GRID,
                     gridDash=[2, 2],
                     tickCount=4,
                     labelColor=INK,
-                    titleColor=INK,
+                    titleColor=INK2,
+                    labelFontSize=12,
+                    titleFontSize=13,
+                    titlePadding=8,
                 ),
             ),
             y=alt.Y(
@@ -363,13 +383,21 @@ def period_distribution_charts(
                     gridColor=GRID,
                     gridDash=[2, 2],
                     labelColor=INK,
-                    titleColor=INK,
+                    titleColor=INK2,
+                    labelFontSize=12,
+                    titleFontSize=13,
+                    titlePadding=10,
                 ),
             ),
             color=alt.Color(
                 "year:N",
                 scale=alt.Scale(domain=years, range=[YEAR_COLOR[y] for y in years]),
-                title="Study year",
+                legend=alt.Legend(
+                    title="Study year",
+                    orient="top",
+                    labelFontSize=12,
+                    titleFontSize=12,
+                ),
             ),
         )
 
@@ -397,10 +425,19 @@ def period_distribution_charts(
         charts[day] = (
             (areas + lines + points)
             .properties(
-                height=240,
-                padding={"top": 20, "right": 16, "left": 8, "bottom": 8},
-                title=alt.Title(f"{day}: {measure_label}", color=INK),
+                height=260,
+                padding={"top": 12, "right": 16, "left": 8, "bottom": 8},
+                title=alt.Title(
+                    f"{day}: {measure_label}",
+                    subtitle="Log scale (each step is 10x larger)",
+                    fontSize=15,
+                    subtitleFontSize=12,
+                    subtitleColor=INK2,
+                    color=INK,
+                    offset=10,
+                ),
             )
+            .configure_view(stroke=None)
             .add_params(legend_sel)
         )
 
