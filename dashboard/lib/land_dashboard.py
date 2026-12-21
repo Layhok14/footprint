@@ -72,13 +72,13 @@ def tokens() -> dict[str, str]:
 def _style(chart: alt.TopLevelMixin) -> alt.TopLevelMixin:
     t = tokens()
     return (chart.configure(font="Source Sans Pro, sans-serif", background="transparent",
-                            padding={"left": 6, "right": 12, "top": 18, "bottom": 6})
+                            padding={"left": 8, "right": 16, "top": 12, "bottom": 8})
             .configure_view(strokeWidth=0)
-            .configure_axis(labelColor=t["ink2"], titleColor=t["ink2"], gridColor=t["grid"],
+            .configure_axis(labelColor=t["ink"], titleColor=t["ink2"], gridColor=t["grid"],
                             domainColor=t["grid"], tickColor=t["grid"], labelFontSize=12,
-                            titleFontSize=13, titleFontWeight="normal", titlePadding=6)
+                            titleFontSize=13, titleFontWeight="normal", titlePadding=8)
             .configure_title(color=t["ink"], subtitleColor=t["ink2"], fontSize=15, fontWeight=600,
-                             subtitleFontSize=12, anchor="middle", frame="bounds", offset=12))
+                             subtitleFontSize=12, anchor="middle", frame="bounds", offset=10))
 
 
 def _color(labels: list[str]) -> alt.Color:
@@ -149,8 +149,8 @@ def box_stats(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str
 
 
 def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
-             labels: list[str], height: int = 270) -> alt.Chart | None:
-    """Box (P25 to P75), whiskers (P5 to P95) and median for one segment measure."""
+             labels: list[str], height: int = 280) -> alt.Chart | None:
+    """Box (P25 to P75), whiskers (P5 to P95), median and mean for one segment measure."""
     t = tokens()
     stats = box_stats(periods, day_night, measure)
     if stats.empty:
@@ -161,10 +161,12 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
     shown = [label for label in labels if label in set(stats["land_use"])]
     unit = UNITS[measure]
     y = alt.Y("category:N", sort=[name(x) for x in shown], title=CATEGORY,
-              scale=alt.Scale(paddingInner=.3, paddingOuter=.15),
-              axis=alt.Axis(labelLimit=95, labelPadding=6, ticks=False, domain=False))
+              scale=alt.Scale(paddingInner=.35, paddingOuter=.25),
+              axis=alt.Axis(labelLimit=140, labelPadding=6, labelFontWeight="bold",
+                            labelColor=t["ink"], titleColor=t["ink2"], titlePadding=10,
+                            ticks=False, domain=False))
     x_max = float(max(stats["p95"].max(), stats["mean"].max() if "mean" in stats else 0)) * 1.08
-    x_scale = alt.Scale(domain=[0, x_max], nice=False)
+    x_scale = alt.Scale(domain=[0, x_max], nice=True)
     tips = [alt.Tooltip("category:N", title=CATEGORY),
             alt.Tooltip("records:Q", title="Number of segments (count)", format=",d"),
             alt.Tooltip("p05:Q", title=f"5th percentile ({unit})", format=",.2f"),
@@ -174,15 +176,18 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
             alt.Tooltip("q3:Q", title=f"75th percentile ({unit})", format=",.2f"),
             alt.Tooltip("p95:Q", title=f"95th percentile ({unit})", format=",.2f")]
     base = alt.Chart(stats).encode(y=y, tooltip=tips)
-    whisker = base.mark_rule(color=t["ink2"], strokeWidth=1.6).encode(
+    whisker = base.mark_rule(color=t["ink2"], strokeWidth=1.8).encode(
         x=alt.X("p05:Q", title=BOX_AXES[measure], scale=x_scale,
-                axis=alt.Axis(tickCount=4, grid=True)), x2="p95:Q")
-    caps = [base.mark_tick(color=t["ink2"], size=14, thickness=1.6).encode(x=f"{p}:Q")
+                axis=alt.Axis(tickCount=5, grid=True, gridDash=[2, 2],
+                              labelColor=t["ink"], titleColor=t["ink2"], titlePadding=8)),
+        x2="p95:Q")
+    caps = [base.mark_tick(color=t["ink2"], size=18, thickness=1.8).encode(x=f"{p}:Q")
             for p in ("p05", "p95")]
-    box = base.mark_bar(cornerRadius=3, opacity=.9).encode(x="q1:Q", x2="q3:Q", color=_color(shown))
-    median = base.mark_tick(color=t["ink"], thickness=3).encode(x="median:Q")
+    box = base.mark_bar(size=28, cornerRadius=4, stroke=t["ink"], strokeWidth=1.0, opacity=.88).encode(
+        x="q1:Q", x2="q3:Q", color=_color(shown))
+    median = base.mark_tick(color=t["ink"], size=30, thickness=3.0).encode(x="median:Q")
     mean_dot = base.mark_point(
-        shape="diamond", size=65, filled=True, color="#ffffff", stroke=t["ink"], strokeWidth=1.4
+        shape="diamond", size=70, filled=True, color="#ffffff", stroke=t["ink"], strokeWidth=1.4
     ).encode(x="mean:Q")
     chart = alt.layer(whisker, *caps, box, median, mean_dot).properties(
         height=height, title=BOX_TITLES[measure])
