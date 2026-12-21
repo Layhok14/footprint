@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import page_header
+from lib.ui import page_header, sidebar_status, sticky_filters
 
 st.set_page_config(page_title="Objective 3: Participants", page_icon=":material/group:", layout="wide")
 
@@ -153,13 +153,30 @@ def compute_participant_data(years: tuple[str, ...], daynight: str) -> tuple[pd.
 
 
 # --------------------------------------------------------------------------- #
-# Controls: study period and day / night only
+# Controls: Study period and Time of day (sticky, matching Obj 1 and 2)
 # --------------------------------------------------------------------------- #
-col_year, col_day = st.columns(2)
-with col_year:
-    year_filter = st.segmented_control("Study period", ["All", *YEAR_ORDER], default="All") or "All"
-with col_day:
-    day_filter = st.segmented_control("Time of day", ["All", *DAYNIGHT_ORDER], default="All") or "All"
+sticky_filters("p_filters")
+with st.container(border=True, key="p_filters"):
+    col_year, col_day = st.columns(2, vertical_alignment="bottom")
+    with col_year:
+        year_filter = st.segmented_control(
+            "Study period",
+            ["All", *YEAR_ORDER],
+            default="All",
+            required=True,
+            width="stretch",
+            help="2018 and 2019 are separate study years; tracked IDs are not linked across years.",
+        )
+    with col_day:
+        day_filter = st.segmented_control(
+            "Time of day",
+            ["All", *DAYNIGHT_ORDER],
+            default="All",
+            required=True,
+            width="stretch",
+        )
+year_filter = year_filter or "All"
+day_filter = day_filter or "All"
 selected_years = tuple(YEAR_ORDER) if year_filter == "All" else (year_filter,)
 
 summary, pooled = compute_participant_data(selected_years, day_filter)
