@@ -53,10 +53,11 @@ def _inject_home_css() -> None:
             border: 1px solid {CARD_BORDER};
             border-radius: 8px;
             padding: 18px 20px;
-            height: 138px;
+            height: 108px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            justify-content: center;
+            gap: 8px;
             box-sizing: border-box;
         }}
         .kpi-label {{
@@ -73,11 +74,6 @@ def _inject_home_css() -> None:
             line-height: 1.15;
             white-space: nowrap;
             font-variant-numeric: tabular-nums;
-        }}
-        .kpi-note {{
-            color: {INK2};
-            font-size: 0.82rem;
-            line-height: 1.35;
         }}
         .home-table {{
             width: 100%;
@@ -129,12 +125,11 @@ def _inject_home_css() -> None:
     )
 
 
-def _kpi_box(label: str, value: str, note: str) -> str:
+def _kpi_box(label: str, value: str) -> str:
     return (
         f'<div class="kpi-box">'
         f'  <div class="kpi-label">{label}</div>'
         f'  <div class="kpi-value">{value}</div>'
-        f'  <div class="kpi-note">{note}</div>'
         f'</div>'
     )
 
@@ -276,6 +271,156 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
     )
 
 
+def _segments_by_daynight_chart(df: pd.DataFrame) -> alt.Chart:
+    summary = (
+        df.groupby("DayNight", observed=True, as_index=False)
+        .agg(rows=("DayNight", "size"), hours=("Duration_h", "sum"))
+    )
+    total = int(summary["rows"].sum())
+    summary["share_pct"] = summary["rows"] / total * 100.0
+    summary["label"] = summary.apply(
+        lambda r: f"{int(r['rows']):,} ({r['share_pct']:.1f}%)", axis=1
+    )
+    order = ["Day", "Night"]
+    colors = {"Day": "#f2a600", "Night": BLUE}
+    max_rows = int(summary["rows"].max())
+
+    base = alt.Chart(summary).encode(
+        y=alt.Y(
+            "DayNight:N",
+            title="Time of day",
+            sort=order,
+            scale=alt.Scale(paddingInner=0.4, paddingOuter=0.3),
+            axis=alt.Axis(labelFontSize=12, grid=False, titlePadding=10),
+        ),
+        x=alt.X(
+            "rows:Q",
+            title="Number of movement segments (count)",
+            scale=alt.Scale(domain=[0, max_rows * 1.48]),
+            axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
+        ),
+        color=alt.Color(
+            "DayNight:N",
+            scale=alt.Scale(domain=order, range=[colors[k] for k in order]),
+            legend=None,
+        ),
+        tooltip=[
+            alt.Tooltip("DayNight:N", title="Time of day"),
+            alt.Tooltip("rows:Q", title="Number of segments (count)", format=","),
+            alt.Tooltip("share_pct:Q", title="Share of segments (%)", format=".1f"),
+            alt.Tooltip("hours:Q", title="Recorded duration (h)", format=",.1f"),
+        ],
+    )
+    bars = base.mark_bar(height={"band": 0.65})
+    labels = base.mark_text(
+        dx=8, align="left", baseline="middle", fontSize=12, fontWeight="bold"
+    ).encode(text="label:N", color=alt.value(INK))
+
+    return (
+        (bars + labels)
+        .properties(
+            height=250,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
+            title=alt.TitleParams(
+                "Segments by time of day",
+                subtitle="Preview of Objective 1 (2018 and 2019 combined)",
+                anchor="start",
+                offset=12,
+                fontSize=15,
+                subtitleFontSize=12,
+                color=INK,
+                subtitleColor=INK2,
+            ),
+        )
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
+        .configure_view(stroke=None)
+    )
+
+
+def _segments_by_land_use_chart(df: pd.DataFrame) -> alt.Chart:
+    lu_labels = {
+        "fields": "Fields",
+        "built-up areas": "Built-up areas",
+        "plantations": "Plantations",
+        "forest": "Forest",
+        "0": "Unclassified",
+    }
+    lu_colors = {
+        "Fields": "#f2a600",
+        "Built-up areas": "#ec4647",
+        "Plantations": BLUE,
+        "Forest": "#008a17",
+        "Unclassified": "#8a8a8a",
+    }
+    summary = (
+        df.assign(lu_key=df["LU"].astype(str).str.strip())
+        .groupby("lu_key", observed=True, as_index=False)
+        .agg(rows=("lu_key", "size"), hours=("Duration_h", "sum"))
+    )
+    summary["category"] = summary["lu_key"].map(lambda k: lu_labels.get(k, k))
+    total = int(summary["rows"].sum())
+    summary["share_pct"] = summary["rows"] / total * 100.0
+    summary["label"] = summary.apply(
+        lambda r: f"{int(r['rows']):,} ({r['share_pct']:.1f}%)", axis=1
+    )
+    order = summary.sort_values("rows", ascending=False)["category"].tolist()
+    max_rows = int(summary["rows"].max())
+
+    base = alt.Chart(summary).encode(
+        y=alt.Y(
+            "category:N",
+            title="Land-use category",
+            sort=order,
+            scale=alt.Scale(paddingInner=0.35, paddingOuter=0.25),
+            axis=alt.Axis(labelFontSize=12, labelLimit=130, grid=False, titlePadding=10),
+        ),
+        x=alt.X(
+            "rows:Q",
+            title="Number of movement segments (count)",
+            scale=alt.Scale(domain=[0, max_rows * 1.58]),
+            axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
+        ),
+        color=alt.Color(
+            "category:N",
+            scale=alt.Scale(
+                domain=list(lu_colors.keys()),
+                range=list(lu_colors.values()),
+            ),
+            legend=None,
+        ),
+        tooltip=[
+            alt.Tooltip("category:N", title="Land-use category"),
+            alt.Tooltip("rows:Q", title="Number of segments (count)", format=","),
+            alt.Tooltip("share_pct:Q", title="Share of segments (%)", format=".1f"),
+            alt.Tooltip("hours:Q", title="Recorded duration (h)", format=",.1f"),
+        ],
+    )
+    bars = base.mark_bar(height={"band": 0.68})
+    labels = base.mark_text(
+        dx=8, align="left", baseline="middle", fontSize=12, fontWeight="bold"
+    ).encode(text="label:N", color=alt.value(INK))
+
+    return (
+        (bars + labels)
+        .properties(
+            height=250,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
+            title=alt.TitleParams(
+                "Segments by land-use category",
+                subtitle="Preview of Objective 2 (2018 and 2019 combined)",
+                anchor="start",
+                offset=12,
+                fontSize=15,
+                subtitleFontSize=12,
+                color=INK,
+                subtitleColor=INK2,
+            ),
+        )
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
+        .configure_view(stroke=None)
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Header
 # --------------------------------------------------------------------------- #
@@ -378,39 +523,26 @@ st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 # Overview information (4 equal-height boxes, single-line numbers)
 # --------------------------------------------------------------------------- #
 st.subheader("Overview information")
-st.caption("Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files.")
+st.caption(
+    f"Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files "
+    f"({ids_2018} tracked IDs in 2018 + {ids_2019} in 2019, no overlap)."
+)
 
 c1, c2, c3, c4 = st.columns(4, gap="medium")
 c1.markdown(
-    _kpi_box(
-        "Total movement segments",
-        f"{total_segments:,}",
-        "All rows across the 3 GPS track files",
-    ),
+    _kpi_box("Total movement segments", f"{total_segments:,}"),
     unsafe_allow_html=True,
 )
 c2.markdown(
-    _kpi_box(
-        "Total tracked IDs",
-        f"{total_ids:,}",
-        f"{ids_2018} in 2018 + {ids_2019} in 2019 (no overlap)",
-    ),
+    _kpi_box("Total tracked IDs", f"{total_ids:,}"),
     unsafe_allow_html=True,
 )
 c3.markdown(
-    _kpi_box(
-        "Total recorded hours",
-        f"{total_hours:,.0f} h",
-        "Sum of Duration_h across all rows",
-    ),
+    _kpi_box("Total recorded hours", f"{total_hours:,.0f} h"),
     unsafe_allow_html=True,
 )
 c4.markdown(
-    _kpi_box(
-        "Total recorded distance",
-        f"{total_distance:,.0f} km",
-        "Sum of Length_km across all rows",
-    ),
+    _kpi_box("Total recorded distance", f"{total_distance:,.0f} km"),
     unsafe_allow_html=True,
 )
 
@@ -428,58 +560,51 @@ with chart_right:
 st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
-# Context (combines scope, measurement focus, categories, and key terms)
+# Time of day and land-use breakdown (previews of Objectives 1 and 2)
+# --------------------------------------------------------------------------- #
+preview_left, preview_right = st.columns([1.05, 1], gap="large")
+with preview_left:
+    st.altair_chart(_segments_by_daynight_chart(tracks), width="stretch")
+with preview_right:
+    st.altair_chart(_segments_by_land_use_chart(tracks), width="stretch")
+
+st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Context
 # --------------------------------------------------------------------------- #
 st.subheader("Context")
 st.markdown(
-    "Source: Pepey et al. (2022), PLOS ONE. Each row is one movement segment, "
-    "not a person, a full trip, or a raw GPS point. This dashboard describes "
-    "recorded movement and data quality; it does not estimate disease risk."
-)
-st.markdown(
-    "Across the four objectives, this dashboard focuses on **segment counts**, "
-    "**duration (`Duration_h`)**, **distance (`Length_km`)**, **speed (`Speed_km_h`)**, "
-    "**time of day (`DayNight`)**, **land use (`LU`)**, and **location (`x__geo_`, `y__geo_`)**. "
-    "Data quality checks also use static GPS accuracy tests (`Environment`) and two follow-up "
-    "questionnaires (declared device removals and reported land visits)."
+    "Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
+    "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4. "
+    "Each row is one movement segment, not a person, a full trip, or a raw GPS point. "
+    "This dashboard describes recorded movement and data quality; it does not estimate disease risk."
 )
 
 context_items = [
     (
         "Movement segment (row)",
-        "One recorded interval from Start to End with duration, distance, speed, day/night label, land use, and coordinates. Not a full trip or a person.",
+        "One recorded interval from Start to End with duration, distance, speed, day/night label, land use, and coordinates.",
     ),
     (
         "Tracked ID",
-        "Anonymous label for one tracked participant in a release (e.g. G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap and may not link to the same person across years.",
+        "Anonymous label for one participant in one release (G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap.",
     ),
     (
         "Study period",
-        "The two collection rounds: 2018 (rainy season, Apr to Sep 2018) and 2019 (dry season, Feb to Apr 2019).",
-    ),
-    (
-        "Day / Night (DayNight)",
-        "Time-of-day label assigned to each segment: Day (1,827,605 rows) or Night (798,813 rows).",
-    ),
-    (
-        "Land-use category (LU)",
-        "Where movement occurred in the GPS track files: fields (1,143,429 rows), built-up areas (1,033,815), plantations (240,903), forest (204,427), or 0 unclassified (3,844).",
-    ),
-    (
-        "Environment category",
-        "Used only in the separate GPS accuracy test file (42,377 static fixes, not movement tracks): House, Forest, Plantation, and Open Space. These test how canopy or walls affect positional error (m).",
+        "Two collection rounds: 2018 (rainy season, Apr to Sep) and 2019 (dry season, Feb to Apr).",
     ),
     (
         "Measurements",
-        "Duration_h is segment time (h), Length_km is distance traveled (km), and Speed_km_h is average speed (km/h). Medians are used alongside totals so extreme values do not dominate.",
+        "Duration_h (h), Length_km (km), and Speed_km_h (km/h). Medians sit beside totals so extreme values do not dominate.",
     ),
     (
         "Exposure normalization",
-        "Adjusting totals by recorded time (for example, km per hour or share of time) so participants tracked longer do not dominate comparisons.",
+        "Dividing totals by recorded hours (for example, km per recorded h) so participants tracked longer do not dominate comparisons.",
     ),
     (
-        "Data quality context",
-        "Positional error from static tests, untracked gaps in recording, unclassified rows (LU = 0), declared device removals, and self-reported land visits.",
+        "Static accuracy tests",
+        "Separate file of 42,377 fixed-point GPS fixes across House, Forest, Plantation, and Open Space used in Objective 4 to measure positional error (m).",
     ),
 ]
 rows_html = "".join(
@@ -489,15 +614,15 @@ rows_html = "".join(
 st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
-# Key terms, fields, and categories (plain visible table, no wrapper/expander)
+# Key terms (plain visible table, no wrapper/expander)
 # --------------------------------------------------------------------------- #
-st.subheader("Key terms, fields, and categories")
+st.subheader("Key terms")
 st.markdown(
     f"""
     <table class="home-table">
       <thead>
         <tr>
-          <th>Term or category</th>
+          <th>Term</th>
           <th>Meaning in this dashboard</th>
         </tr>
       </thead>

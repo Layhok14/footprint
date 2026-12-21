@@ -16,7 +16,7 @@ from lib.data_quality import (
     ENV_ORDER, ERROR_COLUMNS, PUBLISHED_ACCURACY, PUBLISHED_POINTS, PUBLISHED_PRECISION, PUBLISHED_TRACKS,
     YEARS, accuracy_data, questionnaire_data, track_quality,
 )
-from lib.ui import caveat, page_header, sidebar_status
+from lib.ui import page_header, sidebar_status
 
 st.set_page_config(page_title="Objective 4: Data Quality", page_icon=":material/fact_check:", layout="wide")
 sidebar_status()
@@ -27,11 +27,10 @@ page_header(
     "How do positional accuracy across environments and dataset completeness limitations "
     "affect the interpretation of the recorded mobility patterns?",
 )
-caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #
-# Palette: Objective 1 baseline (see docs/design.md), neutrals follow night_mode
+# Palette: Objective 1 baseline (see design.md), neutrals follow night_mode
 # --------------------------------------------------------------------------- #
 NIGHT = bool(st.session_state.get("night_mode", False))
 INK, INK2, GRID = ("#fafafa", "#b0b8c4", "#30363d") if NIGHT else ("#191919", "#5c646c", "#e4e7ea")
@@ -130,11 +129,11 @@ def device_key() -> None:
 
 
 def style(chart):
-    return (chart.configure(background="transparent", padding={"left": 8, "right": 28, "top": 8, "bottom": 8})
-            .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK2, titleColor=INK2,
-                            labelFontSize=13, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
+    return (chart.configure(background="transparent", padding={"top": 20, "right": 16, "left": 8, "bottom": 8})
+            .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK, titleColor=INK,
+                            labelFontSize=12, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
             .configure_view(stroke=None)
-            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=13, titleFontSize=13,
+            .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=12, titleFontSize=13,
                               labelLimit=0))
 
 
@@ -150,9 +149,11 @@ acc = accuracy_data()
 tq = track_quality()
 
 # --------------------------------------------------------------------------- #
-# Control: study period only
+# Control: study period only (aligned with Objective 1 toolbar sizing)
 # --------------------------------------------------------------------------- #
-period = st.segmented_control("Study period", ["All", *YEARS], default="All") or "All"
+with st.container(border=True):
+    period = st.segmented_control("Study period", ["All", *YEARS], default="All", width="stretch") or "All"
+    st.caption("Filters Data quality summary, Tracking coverage, and Questionnaire. Positional accuracy always shows all data.")
 years = YEARS if period == "All" else [period]
 scope = " and ".join(YEARS) + " combined" if period == "All" else period
 quest = questionnaire_data(tuple(years))
@@ -172,6 +173,9 @@ lu_share = tq["shares"]["Land use"]
 lu_share = lu_share[lu_share["year"].isin(years)].groupby("category", observed=False)[["records", "hours"]].sum()
 unclassified_records, unclassified_hours = int(lu_share.loc["0", "records"]), float(lu_share.loc["0", "hours"])
 
+ids_note = " + ".join(f"{int((person['year'] == y).sum())} in {y}" for y in years)
+ids_note += ", no overlap" if len(years) > 1 else ""
+
 # --------------------------------------------------------------------------- #
 # Overview information
 # --------------------------------------------------------------------------- #
@@ -179,8 +183,8 @@ section("Overview information")
 st.caption(f"{scope}. One row is one processed movement segment, not a person, a full trip, or a raw GPS point.")
 kpi_row([
     ("Total movement segments", f"{n_records:,}", "0 removed by this project"),
-    ("Total tracked IDs", f"{len(person):,}", "no overlap" if len(years) > 1 else ""),
-    ("Total recorded hours", f"{recorded_h:,.0f} h", "Sum of segment durations"),
+    ("Total tracked IDs", f"{len(person):,}", ids_note),
+    ("Total recorded hours", f"{recorded_h:,.0f} h", ""),
     ("Total untracked hours", f"{unrecorded_h:,.0f} h", "Gaps over 5 minutes inside tracks"),
 ])
 
@@ -201,8 +205,6 @@ def summary_table() -> pd.DataFrame:
         missing_label = "Unanswered places asked about, dry round"
         missing_value = f"{dry_missing.min():.0f}% to {dry_missing.max():.0f}% per place asked about"
     rows = [
-        ("Positional accuracy", "Mean positional error by environment",
-         ", ".join(f"{e} {error.loc[e, 'mean (m)']:.1f} m" for e in ENV_ORDER), "Recalculated"),
         ("Positional accuracy", "Coordinate units and distance method",
          "Decimal degrees (WGS84 assumed), haversine distance", "Recalculated"),
         ("Positional accuracy", "Largest difference from the published tables (S2, S3)",
@@ -216,10 +218,6 @@ def summary_table() -> pd.DataFrame:
          f"{pct(unclassified_hours, recorded_h):.2f}% of recorded hours). Kept as their own category.", "Recalculated"),
         ("Coverage", "GPS points removed by the authors before release",
          f"{logged - analysed:,} of {logged:,} logged points ({pct(logged - analysed, logged):.0f}%)", "Published (S1)"),
-        ("Coverage", "Tracks with an untracked period (gap over 5 minutes)",
-         f"{tracks_with_hole} of {len(track)} ({pct(tracks_with_hole, len(track)):.0f}%)", "Recalculated"),
-        ("Coverage", "Untracked vs recorded hours inside tracks",
-         f"{unrecorded_h:,.0f} h vs {recorded_h:,.0f} h", "Recalculated"),
         ("Record counts", "Segments in released files vs points analysed in the paper",
          f"{n_records:,} vs {analysed:,} (difference {n_records - analysed:,})", "Recalculated vs published"),
         ("Record counts", "Segments removed by this project",
@@ -426,7 +424,7 @@ with right:
         gap_bars = gap_base.mark_bar(cornerRadiusEnd=3).encode(
             color=alt.Color("year:N", scale=YEAR_SCALE, legend=YEAR_LEGEND))
         gap_labels = gap_base.mark_text(dy=-7, color=INK, fontSize=12).encode(text="label:N")
-        show((gap_bars + gap_labels).properties(height=250), "Number of untracked periods by length, per study year")
+        show((gap_bars + gap_labels).properties(height=240), "Number of untracked periods by length, per study year")
     st.caption("Untracked means no GPS record. It does not mean no movement.")
 
 # --------------------------------------------------------------------------- #
@@ -536,6 +534,3 @@ st.caption(f"Across all {len(removals_matched):,} matched participants: {covered
            f"capped at untracked time, explains {overall_explained_pct:.2f}% of {unrecorded_total:,.0f} h untracked. "
            "Untracked segment is the remaining untracked time not explained by reported removals. "
            "Only participants with both a questionnaire and GPS tracks.")
-
-st.caption("Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
-           "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4.")
