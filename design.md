@@ -60,7 +60,19 @@ Other chart checks:
 - **Five chart elements.** Check every plot for: title (or caption), labeled axes, units, legend/key (when color or shape encodes a variable not already on an axis), and useful annotations (direct labels, medians, or threshold rules).
 - **Log-scale axes.** Match the axis title to the tick values. On a log-spaced axis showing raw units (`0.01`, `0.1`, `1`, `10`), label the axis `Measure (unit)` (e.g., `Duration (h)`) and explain the scale in plain words in the chart subtitle or caption: `"Log scale (each step is 10x larger)"`. Never stack parentheses like `Duration (h) (log scale)` or `Median (Duration (h))`. Only use `log10(Measure / unit)` if values themselves are pre-transformed.
 - **Readable font sizes.** Use one scale across charts: title `15 px`, subtitle `12 px`, axis titles `13 px`, tick and legend labels `12 px`, direct annotations `12 px` (secondary labels like Q1/Q3 `11 px`).
-- **Prevent clipping and label overlap (including with sidebar open).** Add padding and enough axis domain headroom so labels never clip. For 2-row horizontal box plots with labels above and below each box, use `height=alt.Step(115)` so Day and Night labels never collide. On narrow side-by-side line/area charts, use `height >= 260` and `orient="top"` legends so vertical y-axis titles never clip.
+- **Prevent clipping and label overlap (including with sidebar open).** Use uniform spacing across every plot:
+
+| Element spacing | Rule | Purpose |
+|---|---|---|
+| Outer chart padding | `left: 8`, `right: 16`, `top: 16`, `bottom: 8` | Keeps edge labels, titles, and ticks inside the frame |
+| Title to plot / legend | `offset = 12` | Clear separation between title/subtitle and chart area |
+| Axis title to tick labels | `titlePadding = 8` (x-axis), `10` (y-axis) | Keeps axis titles visually separate from tick numbers |
+| Bar value labels | `dx = 8` (horizontal), `dy = -8` (vertical) | Prevents text from touching the bar edge |
+| Axis headroom for labels | `1.15x` to `1.20x` (vertical); `1.45x` to `1.65x` (horizontal) | Prevents direct labels from clipping at the axis end |
+| Gap between bars / boxes | `paddingInner = 0.30` to `0.55`, `paddingOuter = 0.25` to `0.50` | Keeps adjacent categories clearly separated |
+| 2-row box plots with top + bottom labels | `height = alt.Step(115)`, `dy = -25` (above), `dy = 26` (below) | Prevents Day lower labels from colliding with Night median labels |
+| Stacked bar labels | Label only slices `>= 6%` | Avoids crowded or overflowing text in thin segments |
+| Narrow side-by-side line / area charts | `height >= 260`, legend `orient = "top"` | Keeps vertical y-axis titles from clipping |
 - **Bar label contrast.** Use dark ink (`#191919`) for text drawn on light fills such as yellow (`#f2a600`) or light grey.
 - Match tooltip labels to the same `Measure (unit)` format as the axes.
 - Use standard SI abbreviations (`m`, `km`, `h`, `km/h`, `%`).
