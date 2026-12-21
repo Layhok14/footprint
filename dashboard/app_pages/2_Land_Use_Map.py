@@ -122,24 +122,21 @@ st.caption(
 )
 
 # --------------------------------------------------------------------------- #
-# Row 3: three box plots
+# Row 3: box plots (full width, one per measure, aligned with Objective 1)
 # --------------------------------------------------------------------------- #
-st.subheader("Segment distributions by land-use category")
-st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
-
-for panel, measure in zip(st.columns(3, gap="small"), BOX_AXES):
-    with panel:
-        with st.container(border=True):
-            chart = box_plot(periods, day_night, measure, present_labels, height=260)
-            if chart is None:
-                st.info("No valid measurements.")
-            else:
-                st.altair_chart(
-                    chart,
-                    width="stretch",
-                    theme=None,
-                    alt=f"Box plot of {BOX_AXES[measure].lower()} by land-use category.",
-                )
+for measure, axis_label in BOX_AXES.items():
+    st.subheader(axis_label)
+    st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
+    chart = box_plot(periods, day_night, measure, present_labels, height=280)
+    if chart is None:
+        st.info(f"No valid measurements for {axis_label}.")
+    else:
+        st.altair_chart(
+            chart,
+            width="stretch",
+            theme=None,
+            alt=f"Box plot of {axis_label.lower()} by land-use category.",
+        )
 
 # Warm caches in the background for the current theme so subsequent clicks are instant.
 warm_caches(
