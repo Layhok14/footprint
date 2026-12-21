@@ -79,7 +79,7 @@ Other chart checks:
 
 ## Page structure
 
-- **Home (`0_Home.py`)**: About the dataset (top, with 2018 vs 2019 table), Overview information (4 equal-height KPI boxes), movement segment count charts (aligned titles/subtitles with `padding.top = 20`), Context (scope, measurements, categories, and key terms in a wrapped table), and Objectives list.
+- **Home (`0_Home.py`)**: About the dataset (top, with 2018 vs 2019 table using clear column names), **Objectives**, **Key terms** (wrapped table), **Overview information** (equal-height 2-line KPI boxes), and **Overview visualization** (2-column rows of equal-height charts with identical padding, `offset = 12`, and no redundant legends that misalign rows).
 - **Objective pages (`1_` to `4_`)**: Follow the same palette, axis labels, and writing rules above, and build each page with the pattern in the next section.
 
 ## Objective page pattern (from Objectives 1 and 2)
