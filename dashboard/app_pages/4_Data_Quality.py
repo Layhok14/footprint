@@ -56,6 +56,20 @@ st.markdown(f"""
                margin: 2.25rem 0 0.25rem; padding: 0; }}
 .fp-subsection {{ color: {INK}; font-size: 1.05rem; font-weight: 600; line-height: 1.35;
                   margin: 1.4rem 0 0.3rem; padding: 0; }}
+.fp-panel-title {{ display: flex; align-items: center; gap: 7px; color: {INK}; font-size: 0.95rem;
+                   font-weight: 600; line-height: 1.3; margin: 0 0 2px; }}
+.fp-panel-dot {{ display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }}
+.fp-legend-block {{ display: flex; flex-direction: column; gap: 4px; margin: 8px 0 14px; }}
+.fp-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+              margin: 8px 0 14px; color: {INK2}; font-size: 0.85rem; line-height: 1.2; }}
+.fp-legend-block .fp-legend {{ margin: 0; }}
+.fp-legend-title {{ color: {INK2}; font-weight: 600; }}
+.fp-legend-item {{ display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }}
+.fp-legend-swatch {{ display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }}
+.fp-legend-dot {{ display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto;
+                  border: 1.5px solid {INK2}; box-sizing: border-box; }}
+.fp-legend-tick {{ display: inline-block; width: 3px; height: 14px; border-radius: 1px; flex: 0 0 auto;
+                   background: {INK}; }}
 table.fp-table {{ width: 100%; border-collapse: collapse; margin: 4px 0 18px; }}
 table.fp-table th, table.fp-table td {{ border: none !important; border-bottom: 1px solid {GRID} !important;
     padding: 8px 12px 8px 0; text-align: left; vertical-align: top; color: {INK};
@@ -90,6 +104,29 @@ def section(title: str) -> None:
 
 def subsection(title: str) -> None:
     st.markdown(f"<h3 class='fp-subsection'>{escape(title)}</h3>", unsafe_allow_html=True)
+
+
+def panel_title(env: str) -> None:
+    st.markdown(
+        f"<div class='fp-panel-title'><span class='fp-panel-dot' "
+        f"style='background:{escape(ENV_COLOR[env])}'></span><span>{escape(env)}</span></div>",
+        unsafe_allow_html=True)
+
+
+def device_key() -> None:
+    env_items = "".join(
+        f"<span class='fp-legend-item'><span class='fp-legend-swatch' "
+        f"style='background:{escape(ENV_COLOR[env])}'></span><span>{escape(env)}</span></span>"
+        for env in ENV_ORDER)
+    st.markdown(
+        "<div class='fp-legend-block'>"
+        "<div class='fp-legend' role='list' aria-label='GPS device chart symbols'>"
+        "<span class='fp-legend-item'><span class='fp-legend-dot'></span><span>One GPS device</span></span>"
+        "<span class='fp-legend-item'><span class='fp-legend-tick'></span><span>Mean of all devices</span></span>"
+        "</div>"
+        "<div class='fp-legend' role='list' aria-label='Test environment colors'>"
+        "<span class='fp-legend-title'>Test environment</span>"
+        f"{env_items}</div></div>", unsafe_allow_html=True)
 
 
 def style(chart):
@@ -230,7 +267,7 @@ subsection("Where the fixes fall around the true point")
 panels = st.columns(len(ENV_ORDER))
 for panel, env in zip(panels, ENV_ORDER):
     with panel:
-        st.markdown(env)
+        panel_title(env)
         show(scatter_panel(env), f"Scatter of test fixes around the true point in {env}")
 st.caption("Cross: true point. Rings: 5, 10 and 20 m from it. Sample of 1,500 fixes per panel, view cut at 45 m.")
 
@@ -270,8 +307,12 @@ with right:
         y=y_val,
         x=alt.X("recalculated:Q", title="Positional error (m)", scale=alt.Scale(
             domain=[0, float(val[["recalculated", "published"]].to_numpy().max()) * 1.2], nice=False)),
-        color=alt.Color("Environment:N", scale=alt.Scale(
-            domain=order, range=[*(ENV_COLOR[e] for e in ENV_ORDER), INK2]), legend=None),
+        color=alt.condition(
+            alt.datum.Environment != "All",
+            alt.Color("Environment:N", scale=alt.Scale(
+                domain=ENV_ORDER, range=[ENV_COLOR[e] for e in ENV_ORDER]),
+                legend=alt.Legend(title="Test environment", symbolType="square")),
+            alt.value(INK2)),
         tooltip=val_tips)
     val_ticks = alt.Chart(val).mark_tick(color=INK, thickness=3, size=40).encode(
         y=y_val, x="published:Q", tooltip=val_tips)
@@ -282,6 +323,7 @@ with right:
     st.caption("Bar: recalculated. Dark tick: published (S2 Table, Pepey et al. 2022).")
 
 subsection("Mean positional error of each GPS device")
+device_key()
 y_env = alt.Y("Environment:N", sort=ENV_ORDER, title="Test environment", axis=alt.Axis(ticks=False, domain=False))
 dots = alt.Chart(acc["device"]).mark_circle(size=150, opacity=0.9, stroke=CARD_BG, strokeWidth=2).encode(
     y=y_env,
@@ -296,7 +338,6 @@ ticks = alt.Chart(pooled).mark_tick(color=INK, thickness=3, size=34).encode(
     y=y_env, x="mean_m:Q", tooltip=[alt.Tooltip("mean_m:Q", title="Positional error (m)", format=".1f")])
 show((dots + ticks).properties(height=60 + 46 * len(ENV_ORDER)),
      "Mean positional error of each tested device, grouped by environment")
-st.caption("One dot: one GPS device. Dark tick: mean of all devices.")
 
 subsection("Accuracy and precision by environment")
 html_table(pd.DataFrame({
@@ -379,7 +420,6 @@ with right:
 # Questionnaire
 # --------------------------------------------------------------------------- #
 section("Questionnaire")
-st.caption(f"{scope}. Rainy round (2018) uses IDs `G...`; dry round (2019) uses IDs `G_II_...`. No ID is in both.")
 
 subsection("Tracked IDs with a questionnaire and with GPS tracks")
 html_table(quest["link"].set_index("Study period").T.reset_index(names="Group of IDs"))
@@ -418,13 +458,6 @@ miss_labels = alt.Chart(missing).mark_text(align="left", dx=6, fontSize=13).enco
     color=alt.condition("datum.high", alt.value(INK), alt.value(INK2)))
 show((miss_bars + miss_labels).properties(height=alt.Step(28)),
      f"Share of {shown_round.lower()}-round participants with no answer, per place asked about")
-if shown_round == "Rainy":
-    missing_note = f"Blue: 90% or more left blank. {quest['rounds'].get('Rainy', 0)} rainy-round participants."
-    if "2019" in years:
-        missing_note += f" Dry round ({quest['rounds'].get('Dry', 0)} participants): every place asked about was answered."
-else:
-    missing_note = f"{quest['rounds'].get('Dry', 0)} dry-round participants: every place asked about was answered."
-st.caption(missing_note)
 
 compare = quest["removals"].groupby("group").agg(
     participants=("ID", "size"), declared=("declared_h", "median"), unrecorded=("unrecorded_h", "median")).reset_index()
