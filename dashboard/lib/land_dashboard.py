@@ -230,8 +230,7 @@ class _CellLayers(MacroElement):
                     {renderer: canvas, radius: r[3], color: "#ffffff", weight: 1, fillColor: r[2], fillOpacity: 0.85})
                     .bindTooltip(r[4], {sticky: true}).addTo(bubbles);
             });
-            grid.addTo(map);
-            bubbles.addTo(map);
+            grid.addTo(map);  // bubbles start off; the layer menu turns them on
             L.control.layers(null, {"Grid cells (land-use category)": grid, "Bubbles (hours per cell)": bubbles},
                              {collapsed: true, position: "topright"}).addTo(map);
         })();
@@ -301,11 +300,20 @@ def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple
     return view.get_root().render()
 
 
-def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 440) -> None:
-    """Grid + bubble: each privacy-safe cell is shaded and carries a bubble sized by hours."""
+def map_title() -> None:
     t = tokens()
     st.markdown(f'<div style="text-align:left;font-size:15px;font-weight:600;color:{t["ink"]};'
                 f'margin:0 0 8px 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
+
+
+def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 440,
+               title: bool = True) -> None:
+    """Grid + bubble: each privacy-safe cell is shaded and carries a bubble sized by hours.
+
+    The grid layer starts on and the bubble layer starts off (the layer menu turns it on).
+    """
+    if title:
+        map_title()
     html = map_html(periods, day_night, tuple(labels), bool(st.session_state.get("night_mode")))
     if html is None:
         st.info("No map cells have at least five contributing tracked IDs for this selection.")
