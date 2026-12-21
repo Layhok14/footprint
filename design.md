@@ -29,6 +29,7 @@ Use Objective 1 (`dashboard/app_pages/1_Day_Night_Mobility.py`) as the baseline 
 | `2018` / `Night` | `#257de0` (blue) |
 | `2019` | `#f47230` (orange) |
 | `Day` | `#f2a600` (yellow) |
+| `Forest` (4th category, where needed) | `#008a17` light / `#0aac23` night (green) |
 
 Light and dark theme neutrals follow `st.session_state.get("night_mode")`:
 
@@ -78,6 +79,7 @@ Apply the general rules above to every page, plus these page-specific changes:
   - Keep the 2 cohort distribution plots by study period.
   - Update the section *Why exposure normalization matters for cross-participant comparisons* to strengthen the research explanation.
 - **4. Data quality (`4_Data_Quality.py`)**
+  - Use **Study period** only (no **Day / night** filter, since accuracy tests, questionnaires, and cross-day tracking gaps are not split by day or night).
   - Keep positional accuracy plots.
   - Replace the tracking coverage plot with a clearer view of untracked duration.
   - Revise questionnaire wording for clarity.

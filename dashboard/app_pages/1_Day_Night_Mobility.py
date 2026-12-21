@@ -448,14 +448,12 @@ if frame.empty:
 days = present_daynight(frame)
 box_charts = distribution_charts(frame)
 
-with st.container(border=True):
-    st.altair_chart(counts_chart(frame), width="stretch")
+st.altair_chart(counts_chart(frame), width="stretch")
 
 for column, label in MEASURES:
     st.subheader(label)
     if label in box_charts:
-        with st.container(border=True):
-            st.altair_chart(box_charts[label], width="stretch")
+        st.altair_chart(box_charts[label], width="stretch")
     else:
         st.info(f"No positive records for {label}.")
 
@@ -465,5 +463,4 @@ for column, label in MEASURES:
         for col_ui, day in zip(dist_cols, days):
             if day in period_charts:
                 with col_ui:
-                    with st.container(border=True):
-                        st.altair_chart(period_charts[day], width="stretch")
+                    st.altair_chart(period_charts[day], width="stretch")

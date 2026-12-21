@@ -432,9 +432,10 @@ st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 # --------------------------------------------------------------------------- #
 st.subheader("Context")
 st.markdown(
-    "Source: Pepey et al. (2022), PLOS ONE. Each row is one movement segment, "
-    "not a person, a full trip, or a raw GPS point. This dashboard describes "
-    "recorded movement and data quality; it does not estimate disease risk."
+    "Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
+    "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4. "
+    "Each row is one movement segment, not a person, a full trip, or a raw GPS point. "
+    "This dashboard describes recorded movement and data quality; it does not estimate disease risk."
 )
 st.markdown(
     "Across the four objectives, this dashboard focuses on **segment counts**, "
