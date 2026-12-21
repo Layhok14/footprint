@@ -303,15 +303,33 @@ def track_quality() -> dict:
 # --------------------------------------------------------------------------- #
 # Part C - questionnaire follow-up and declared removals
 # --------------------------------------------------------------------------- #
+QUESTION_LABELS = {
+    "VisitForest_2weeks": "Forest",
+    "VisitNearbyForest_2weeks": "Nearby forest",
+    "VisitDeepForest_2weeks": "Deep forest",
+    "VisitPlantations_2weeks": "Plantations",
+    "VisitRubber_2weeks": "Rubber plantation",
+    "VisitCashew_2weeks": "Cashew plantation",
+    "VisitFields_2weeks": "Fields",
+    "VisitCassava_2weeks": "Cassava field",
+    "VisitRice_2weeks": "Rice field",
+    "VisitBanana_2weeks": "Banana plantation",
+    "VisitCorn_2weeks": "Corn field",
+}
+
+
 @st.cache_data(show_spinner=False)
-def questionnaire_data() -> dict:
+def questionnaire_data(years: tuple[str, ...] = tuple(YEARS)) -> dict:
     """Linkage, missing answers and declared removals; needs ``track_quality()`` for the track IDs."""
     tq = track_quality()
+    years = tuple(years)
     visits, removals = load_visits().copy(), load_removals().copy()
     round_of_year = {"2018": "Rainy", "2019": "Dry"}  # validated by the ID series and by the S1 counts
+    rounds_in_scope = [round_of_year[year] for year in years]
+    visits_scope = visits[visits["Round"].isin(rounds_in_scope)]
 
     link_rows = []
-    for year in YEARS:
+    for year in years:
         tracked = set(tq["ids"][year])
         asked = set(visits.loc[visits["Round"] == round_of_year[year], "ID"])
         link_rows.append({"Study period": f"{year} ({round_of_year[year].lower()} round)",
@@ -322,24 +340,27 @@ def questionnaire_data() -> dict:
     link = pd.DataFrame(link_rows)
 
     questions = [c for c in visits.columns if c.startswith("Visit")]
-    missing = visits.groupby("Round")[questions].agg(lambda s: s.isna().mean() * 100).T
-    missing.index = (missing.index.str.replace("Visit", "").str.replace("_2weeks", "")
-                     .str.replace("NearbyForest", "Nearby forest").str.replace("DeepForest", "Deep forest"))
+    missing = visits_scope.groupby("Round")[questions].agg(lambda s: s.isna().mean() * 100).T
+    missing.index = missing.index.map(QUESTION_LABELS)
     missing = missing.rename_axis("question").reset_index().melt("question", var_name="Round", value_name="missing_pct")
-    rounds = visits["Round"].value_counts().to_dict()
+    rounds = visits_scope["Round"].value_counts().to_dict()
 
-    odd = visits[(visits["Round"] == "Rainy") & (visits["RoundNb"] != 1)]
+    odd = visits_scope[(visits_scope["Round"] == "Rainy") & (visits_scope["RoundNb"] != 1)]
     series = pd.crosstab(visits["ID"].str.startswith("G_II_").map({True: "G_II_… IDs", False: "G… IDs"}),
                          visits["Round"]).rename_axis("ID series").reset_index()
 
     removals["declared_h"] = (removals["Removals"] * removals["Avg_removal_length_min"]).fillna(0) / 60
-    both = removals.merge(tq["person"][["ID", "year", "unrecorded_h"]], on="ID", how="inner")
+    id_year = (visits[["ID", "Round"]].drop_duplicates().set_index("ID")["Round"]
+               .map({"Rainy": "2018", "Dry": "2019"}))
+    removals_scope = removals[removals["ID"].map(id_year).isin(years)].copy()
+    both = removals_scope.merge(tq["person"][["ID", "year", "unrecorded_h"]], on="ID", how="inner")
+    both = both[both["year"].isin(years)].copy()
     both["group"] = np.where(both["Removals"] > 0, "Declared a removal", "Declared none")
-    declared = removals.loc[removals["Removals"] > 0, "declared_h"]
+    declared = removals_scope.loc[removals_scope["Removals"] > 0, "declared_h"]
     removal_facts = {
-        "participants": len(removals), "with_removal": int((removals["Removals"] > 0).sum()),
+        "participants": len(removals_scope), "with_removal": int((removals_scope["Removals"] > 0).sum()),
         "median_declared_h": float(declared.median()), "max_declared_h": float(declared.max()),
-        "counts": removals["Removals"].value_counts().sort_index().to_dict(),
+        "counts": removals_scope["Removals"].value_counts().sort_index().to_dict(),
         "none_over_24h": int(((both["Removals"] == 0) & (both["unrecorded_h"] > 24)).sum()),
         "none_total": int((both["Removals"] == 0).sum()),
     }
