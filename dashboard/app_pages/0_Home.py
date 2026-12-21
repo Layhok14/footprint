@@ -485,7 +485,7 @@ st.markdown(
           <th>Dates</th>
           <th class="num">Enrolled</th>
           <th>Tracked IDs</th>
-          <th class="num">Rows</th>
+          <th class="num">Segments</th>
           <th class="num">Hours</th>
           <th>CSV files</th>
         </tr>
@@ -515,6 +515,11 @@ st.markdown(
     </table>
     """,
     unsafe_allow_html=True,
+)
+
+st.caption(
+    "Supporting files used in Objective 4: GPS_tests_AllEnvironments.csv (42,377 static fixes) "
+    "and 2 follow-up questionnaire CSVs (declared removals and reported land visits)."
 )
 
 st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
@@ -569,6 +574,21 @@ with preview_right:
     st.altair_chart(_segments_by_land_use_chart(tracks), width="stretch")
 
 st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Objectives
+# --------------------------------------------------------------------------- #
+st.subheader("Objectives")
+st.markdown(
+    """
+- **Objective 1: Day and night mobility.** Compare segment counts, duration, distance, and speed between day and night.
+- **Objective 2: Land-use map.** See where movement was recorded and compare shares across land-use types.
+- **Objective 3: Participant profiles.** Compare individuals and see how uneven tracking time affects totals.
+- **Objective 4: Data quality.** Check GPS positional accuracy, tracking coverage, and follow-up questionnaires.
+"""
+)
+
+st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
 # Context
@@ -632,19 +652,4 @@ st.markdown(
     </table>
     """,
     unsafe_allow_html=True,
-)
-
-st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
-
-# --------------------------------------------------------------------------- #
-# Objectives
-# --------------------------------------------------------------------------- #
-st.subheader("Objectives")
-st.markdown(
-    """
-- **Objective 1: Day and night mobility.** Compare segment counts, duration, distance, and speed between day and night.
-- **Objective 2: Land-use map.** See where movement was recorded and compare shares across land-use types.
-- **Objective 3: Participant profiles.** Compare individuals and see how uneven tracking time affects totals.
-- **Objective 4: Data quality.** Check GPS positional accuracy, tracking coverage, and follow-up questionnaires.
-"""
 )
