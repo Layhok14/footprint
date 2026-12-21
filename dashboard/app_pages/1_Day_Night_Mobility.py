@@ -13,12 +13,11 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import page_header, sidebar_status, sticky_filters
+from lib.ui import page_header, sticky_filters
 
 st.set_page_config(
     page_title="Objective 1: Day and night mobility", page_icon="", layout="wide"
 )
-sidebar_status()
 
 page_header(
     "1",
@@ -31,10 +30,7 @@ require_datasets()
 # --------------------------------------------------------------------------- #
 # Conventions (aligned with design.md and notebooks/objective1.ipynb)
 # --------------------------------------------------------------------------- #
-if st.session_state.get("night_mode"):
-    INK, INK2, GRID = "#fafafa", "#b0b8c4", "#30363d"
-else:
-    INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
 BLUE, ORANGE, YELLOW = "#257de0", "#f47230", "#f2a600"
 
 DAYNIGHT_ORDER = ["Day", "Night"]
@@ -462,7 +458,7 @@ with st.container(border=True, key="dn_filters"):
         )
     with filter_cols[1]:
         period = st.segmented_control(
-            "Day / night",
+            "Time of day",
             ["All", *DAYNIGHT_ORDER],
             default="All",
             required=True,

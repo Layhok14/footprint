@@ -17,23 +17,15 @@ from lib.data import (
     load_tracks,
     missing_files,
 )
-from lib.ui import sidebar_status
 
 st.set_page_config(
     page_title="Footprints: Human Movement, Mondulkiri",
     layout="wide",
 )
 
-sidebar_status()
-
 # Baseline palette from Objective 1 (1_Day_Night_Mobility.py)
-NIGHT_MODE = bool(st.session_state.get("night_mode"))
-if NIGHT_MODE:
-    INK, INK2, GRID = "#fafafa", "#b0b8c4", "#30363d"
-    CARD_BG, CARD_BORDER, ROW_BORDER = "#161b22", "#30363d", "#262c34"
-else:
-    INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
-    CARD_BG, CARD_BORDER, ROW_BORDER = "#ffffff", "#d8dde3", "#e6eaee"
+INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+CARD_BG, CARD_BORDER, ROW_BORDER = "#ffffff", "#d8dde3", "#e6eaee"
 
 BLUE = "#257de0"    # 2018 baseline
 ORANGE = "#f47230"  # 2019 baseline
@@ -155,13 +147,13 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
             "season:N",
             title="Study period (season)",
             sort=["2018 (Rainy)", "2019 (Dry)"],
-            axis=alt.Axis(labelAngle=0, labelFontSize=13, grid=False, titlePadding=10),
+            axis=alt.Axis(labelAngle=0, labelFontSize=12, grid=False, titlePadding=8),
         ),
         y=alt.Y(
             "rows:Q",
             title="Number of movement segments (count)",
             scale=alt.Scale(domain=[0, max_rows * 1.18]),
-            axis=alt.Axis(format="~s", gridColor=GRID, titlePadding=10),
+            axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=10),
         ),
         color=alt.Color(
             "year_str:N",
@@ -170,7 +162,7 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
         ),
         tooltip=[
             alt.Tooltip("season:N", title="Study period"),
-            alt.Tooltip("rows:Q", title="Number of segments", format=","),
+            alt.Tooltip("rows:Q", title="Number of segments (count)", format=","),
             alt.Tooltip("share_pct:Q", title="Share of segments (%)", format=".1f"),
             alt.Tooltip("ids:Q", title="Tracked IDs (count)", format=","),
             alt.Tooltip("hours:Q", title="Recorded duration (h)", format=",.1f"),
@@ -178,17 +170,17 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
     )
     bars = base.mark_bar(size=84)
     labels = base.mark_text(
-        dy=-8, baseline="bottom", align="center", fontSize=12.5, fontWeight="bold"
+        dy=-8, baseline="bottom", align="center", fontSize=12, fontWeight="bold"
     ).encode(text="label:N", color=alt.value(INK))
 
     return (
         (bars + labels)
         .properties(
-            height=290,
-            padding={"left": 6, "right": 12, "top": 20, "bottom": 6},
+            height=260,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
-                "Number of movement segments per study period",
-                subtitle="Combined totals across all released GPS track files",
+                "Segments per study period",
+                subtitle="Combined totals across all 3 GPS track files",
                 anchor="start",
                 offset=12,
                 fontSize=15,
@@ -197,7 +189,7 @@ def _rows_by_year_chart(df: pd.DataFrame) -> alt.Chart:
                 subtitleColor=INK2,
             ),
         )
-        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID)
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
         .configure_view(stroke=None)
     )
 
@@ -224,27 +216,28 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
             "short_name:N",
             title="Source CSV file",
             sort=["2018 file", "2019 part 1", "2019 part 2"],
+            scale=alt.Scale(paddingInner=0.35, paddingOuter=0.25),
             axis=alt.Axis(labelFontSize=12, labelLimit=140, grid=False, titlePadding=10),
         ),
         x=alt.X(
             "rows:Q",
             title="Number of movement segments (count)",
-            scale=alt.Scale(domain=[0, max_rows * 1.85]),
-            axis=alt.Axis(format="~s", gridColor=GRID, titlePadding=10),
+            scale=alt.Scale(domain=[0, max_rows * 1.65]),
+            axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
         ),
         color=alt.Color(
             "year_str:N",
             scale=alt.Scale(domain=YEAR_ORDER, range=[YEAR_COLOR[y] for y in YEAR_ORDER]),
-            legend=alt.Legend(title="Study year", orient="top"),
+            legend=None,
         ),
         tooltip=[
             alt.Tooltip("file:N", title="Source CSV file"),
             alt.Tooltip("year_str:N", title="Study year"),
-            alt.Tooltip("rows:Q", title="Number of segments", format=","),
+            alt.Tooltip("rows:Q", title="Number of segments (count)", format=","),
             alt.Tooltip("ids:Q", title="Tracked IDs (count)", format=","),
         ],
     )
-    bars = base.mark_bar(height=30)
+    bars = base.mark_bar(height={"band": 0.68})
     labels = base.mark_text(
         dx=8, align="left", baseline="middle", fontSize=12, fontWeight="bold"
     ).encode(text="label:N", color=alt.value(INK))
@@ -252,10 +245,10 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
     return (
         (bars + labels)
         .properties(
-            height=290,
-            padding={"left": 6, "right": 18, "top": 20, "bottom": 6},
+            height=260,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
             title=alt.TitleParams(
-                "Number of movement segments by source file",
+                "Segments by source file",
                 subtitle="2019 is split across two CSV files",
                 anchor="start",
                 offset=12,
@@ -265,8 +258,7 @@ def _rows_by_file_chart(df: pd.DataFrame) -> alt.Chart:
                 subtitleColor=INK2,
             ),
         )
-        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID)
-        .configure_legend(labelColor=INK, titleColor=INK2)
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
         .configure_view(stroke=None)
     )
 
@@ -480,14 +472,14 @@ st.markdown(
     <table class="home-table">
       <thead>
         <tr>
-          <th>Year</th>
+          <th>Study year</th>
           <th>Season</th>
-          <th>Dates</th>
-          <th class="num">Enrolled</th>
-          <th>Tracked IDs</th>
-          <th class="num">Segments</th>
-          <th class="num">Hours</th>
-          <th>CSV files</th>
+          <th>Collection dates</th>
+          <th class="num">Enrolled participants</th>
+          <th>Tracked IDs (range)</th>
+          <th class="num">Movement segments</th>
+          <th class="num">Recorded hours (h)</th>
+          <th>Source CSV files</th>
         </tr>
       </thead>
       <tbody>
@@ -498,7 +490,7 @@ st.markdown(
           <td class="num">160</td>
           <td>{ids_2018} (G001 to G160)</td>
           <td class="num">{rows_2018:,}</td>
-          <td class="num">{hours_2018:,.0f} h</td>
+          <td class="num">{hours_2018:,.0f}</td>
           <td>GPStracks2018.csv</td>
         </tr>
         <tr>
@@ -508,7 +500,7 @@ st.markdown(
           <td class="num">200</td>
           <td>{ids_2019} (G_II_001 to G_II_200)</td>
           <td class="num">{rows_2019:,}</td>
-          <td class="num">{hours_2019:,.0f} h</td>
+          <td class="num">{hours_2019:,.0f}</td>
           <td>GPStracks2019-part1.csv, part2.csv</td>
         </tr>
       </tbody>
@@ -517,9 +509,69 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-st.caption(
-    "Supporting files used in Objective 4: GPS_tests_AllEnvironments.csv (42,377 static fixes) "
-    "and 2 follow-up questionnaire CSVs (declared removals and reported land visits)."
+st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Objectives
+# --------------------------------------------------------------------------- #
+st.subheader("Objectives")
+st.markdown(
+    """
+- **Objective 1: Day and night mobility.** Compare segment counts, duration, distance, and speed between day and night.
+- **Objective 2: Land-use map.** See where movement was recorded and compare shares across land-use types.
+- **Objective 3: Participant profiles.** Compare individuals and see how uneven tracking time affects totals.
+- **Objective 4: Data quality.** Check GPS positional accuracy, tracking coverage, and follow-up questionnaires.
+"""
+)
+
+st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
+
+context_items = [
+    (
+        "Movement segment (row)",
+        "One recorded interval from Start to End with duration, distance, speed, day/night label, land use, and coordinates.",
+    ),
+    (
+        "Tracked ID",
+        "Anonymous label for one participant in one release (G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap.",
+    ),
+    (
+        "Measurements",
+        "Duration_h (h), Length_km (km), and Speed_km_h (km/h). Medians sit beside totals so extreme values do not dominate.",
+    ),
+    (
+        "Exposure normalization",
+        "Dividing totals by recorded hours (for example, km per recorded h) so participants tracked longer do not dominate comparisons.",
+    ),
+    (
+        "Static accuracy tests",
+        "Separate file of 42,377 fixed-point GPS fixes across House, Forest, Plantation, and Open Space used in Objective 4 to measure positional error (m).",
+    ),
+]
+rows_html = "".join(
+    f'<tr><td class="term-cell">{term}</td><td>{meaning}</td></tr>'
+    for term, meaning in context_items
+)
+
+# --------------------------------------------------------------------------- #
+# Key terms (plain visible table, no wrapper/expander)
+# --------------------------------------------------------------------------- #
+st.subheader("Key terms")
+st.markdown(
+    f"""
+    <table class="home-table">
+      <thead>
+        <tr>
+          <th>Term</th>
+          <th>Meaning in this dashboard</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows_html}
+      </tbody>
+    </table>
+    """,
+    unsafe_allow_html=True,
 )
 
 st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
@@ -554,9 +606,10 @@ c4.markdown(
 st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
-# Rows recorded each year
+# Overview visualization (side-by-side aligned rows)
 # --------------------------------------------------------------------------- #
-chart_left, chart_right = st.columns([1.05, 1], gap="large")
+st.subheader("Overview visualization")
+chart_left, chart_right = st.columns([1, 1], gap="large")
 with chart_left:
     st.altair_chart(_rows_by_year_chart(tracks), width="stretch")
 with chart_right:
@@ -567,89 +620,8 @@ st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 # --------------------------------------------------------------------------- #
 # Time of day and land-use breakdown (previews of Objectives 1 and 2)
 # --------------------------------------------------------------------------- #
-preview_left, preview_right = st.columns([1.05, 1], gap="large")
+preview_left, preview_right = st.columns([1, 1], gap="large")
 with preview_left:
     st.altair_chart(_segments_by_daynight_chart(tracks), width="stretch")
 with preview_right:
     st.altair_chart(_segments_by_land_use_chart(tracks), width="stretch")
-
-st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
-
-# --------------------------------------------------------------------------- #
-# Objectives
-# --------------------------------------------------------------------------- #
-st.subheader("Objectives")
-st.markdown(
-    """
-- **Objective 1: Day and night mobility.** Compare segment counts, duration, distance, and speed between day and night.
-- **Objective 2: Land-use map.** See where movement was recorded and compare shares across land-use types.
-- **Objective 3: Participant profiles.** Compare individuals and see how uneven tracking time affects totals.
-- **Objective 4: Data quality.** Check GPS positional accuracy, tracking coverage, and follow-up questionnaires.
-"""
-)
-
-st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
-
-# --------------------------------------------------------------------------- #
-# Context
-# --------------------------------------------------------------------------- #
-st.subheader("Context")
-st.markdown(
-    "Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
-    "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4. "
-    "Each row is one movement segment, not a person, a full trip, or a raw GPS point. "
-    "This dashboard describes recorded movement and data quality; it does not estimate disease risk."
-)
-
-context_items = [
-    (
-        "Movement segment (row)",
-        "One recorded interval from Start to End with duration, distance, speed, day/night label, land use, and coordinates.",
-    ),
-    (
-        "Tracked ID",
-        "Anonymous label for one participant in one release (G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap.",
-    ),
-    (
-        "Study period",
-        "Two collection rounds: 2018 (rainy season, Apr to Sep) and 2019 (dry season, Feb to Apr).",
-    ),
-    (
-        "Measurements",
-        "Duration_h (h), Length_km (km), and Speed_km_h (km/h). Medians sit beside totals so extreme values do not dominate.",
-    ),
-    (
-        "Exposure normalization",
-        "Dividing totals by recorded hours (for example, km per recorded h) so participants tracked longer do not dominate comparisons.",
-    ),
-    (
-        "Static accuracy tests",
-        "Separate file of 42,377 fixed-point GPS fixes across House, Forest, Plantation, and Open Space used in Objective 4 to measure positional error (m).",
-    ),
-]
-rows_html = "".join(
-    f'<tr><td class="term-cell">{term}</td><td>{meaning}</td></tr>'
-    for term, meaning in context_items
-)
-st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
-
-# --------------------------------------------------------------------------- #
-# Key terms (plain visible table, no wrapper/expander)
-# --------------------------------------------------------------------------- #
-st.subheader("Key terms")
-st.markdown(
-    f"""
-    <table class="home-table">
-      <thead>
-        <tr>
-          <th>Term</th>
-          <th>Meaning in this dashboard</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows_html}
-      </tbody>
-    </table>
-    """,
-    unsafe_allow_html=True,
-)

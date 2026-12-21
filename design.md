@@ -5,7 +5,7 @@ Rules for keeping every page in the Footprints dashboard clear, consistent, and 
 ## Core principles
 
 - **Keep it plain.** Use whitespace, headings, and typography instead of extra boxes, borders, or colored accents.
-- **One control rule.** Only expose **Study period** (`All`, `2018`, `2019`) and **Day / night** (`All`, `Day`, `Night`) buttons where filtering is needed. Do not add extra search boxes, toggles, or nested tabs unless a task genuinely requires them.
+- **One control rule.** Only expose **Study period** (`All`, `2018`, `2019`) and **Time of day** (`All`, `Day`, `Night`) buttons where filtering is needed. Do not add extra search boxes, toggles, or nested tabs unless a task genuinely requires them.
 - **No cards inside cards.** Never put bordered boxes inside another bordered container.
 - **No visual clutter.** No emojis in headings or icons, no colored top or left border strips, no ALL-CAPS kickers above headings, and no divider line between every paragraph.
 - **Equal heights, single-line numbers.** Summary KPI boxes in a row must share one fixed height, and their main numbers must stay on one line (`white-space: nowrap`, `font-variant-numeric: tabular-nums`).
@@ -79,7 +79,7 @@ Other chart checks:
 
 ## Page structure
 
-- **Home (`0_Home.py`)**: About the dataset (top, with 2018 vs 2019 table), Overview information (4 equal-height KPI boxes), movement segment count charts (aligned titles/subtitles with `padding.top = 20`), Context (scope, measurements, categories, and key terms in a wrapped table), and Objectives list.
+- **Home (`0_Home.py`)**: About the dataset (top, with 2018 vs 2019 table using clear column names), **Objectives**, **Key terms** (wrapped table), **Overview information** (equal-height 2-line KPI boxes), and **Overview visualization** (2-column rows of equal-height charts with identical padding, `offset = 12`, and no redundant legends that misalign rows).
 - **Objective pages (`1_` to `4_`)**: Follow the same palette, axis labels, and writing rules above, and build each page with the pattern in the next section.
 
 ## Objective page pattern (from Objectives 1 and 2)
@@ -95,7 +95,7 @@ Build the page top to bottom in this order. Leave out a block only if the page h
 | 1 | Page setup | `st.set_page_config(page_title="Objective N: <title>", layout="wide")`, then `sidebar_status()` so the Night mode switch is on every page. |
 | 2 | Header | `page_header("N", "<Short title>", "<Research question ending in ?>")` from `lib/ui.py`. It prints `Objective N` as a caption, the title, and **Question.** with the question. Do not write a custom HTML title. |
 | 3 | Data check | `require_datasets()` right after the header, so a missing CSV shows the setup message and stops the page. |
-| 4 | Filters | One bordered container with two equal columns: **Study period** (`All`, `2018`, `2019`) and **Day / night** (`All`, `Day`, `Night`). See the code below. |
+| 4 | Filters | One bordered container with two equal columns: **Study period** (`All`, `2018`, `2019`) and **Time of day** (`All`, `Day`, `Night`). See the code below. |
 | 5 | Scope line | One `st.caption` that says what the filters selected and the totals behind the charts, for example `Showing 2018 and 2019 combined (day and night): 2,626,418 movement segments, 64,247 recorded hours.` Objective 2 does this; add it to new pages. |
 | 6 | Shared key | When several charts color by the same variable, show one key above them (Objective 2 `legend()`) and set `legend=None` on each chart. Otherwise put the legend on the chart. |
 | 7 | Overview chart | The chart that answers the question at a glance, full width. Objective 1: segment counts by time of day and study year. Objective 2: 100% stacked share of segments, duration, and distance. |
@@ -110,7 +110,7 @@ Objectives 1 and 2 use the same filter row. Every page with filters must match i
 
 | Rule | What it means | Why |
 |---|---|---|
-| Two controls only | **Study period** (`All`, `2018`, `2019`) and **Day / night** (`All`, `Day`, `Night`), side by side in one bordered box, in that order | Same controls in the same place on every page |
+| Two controls only | **Study period** (`All`, `2018`, `2019`) and **Time of day** (`All`, `Day`, `Night`), side by side in one bordered box, in that order | Same controls in the same place on every page |
 | `All` by default | The page opens on `All` / `All` | The first view is the full picture |
 | One button always lit | `required=True` on both controls | Without it, clicking the active button turns it off: no button is lit, but the page silently shows `All` |
 | Pinned while scrolling | `sticky_filters("<key>")` from `lib/ui.py`, with the same key on the container | The presenter can switch year or day / night while looking at a chart further down, without scrolling back up |
@@ -133,7 +133,7 @@ with st.container(border=True, key="lu_filters"):
             help="2018 and 2019 are separate study years; tracked IDs are not linked across years.",
         )
     with col_day:
-        day = st.segmented_control("Day / night", ["All", "Day", "Night"], default="All", required=True, width="stretch")
+        day = st.segmented_control("Time of day", ["All", "Day", "Night"], default="All", required=True, width="stretch")
 period = period or "All"  # required=True keeps one button lit; this is only a fallback
 day = day or "All"
 ```
@@ -181,20 +181,20 @@ Apply the general rules above to every page, plus these page-specific changes:
   - Remove cumulative charts and per-person averages.
 - **2. Land-use map (`2_Land_Use_Map.py`)**
   - Align colors with the baseline palette (dark ink on yellow stacked bar labels).
-  - Use `page_header()`, `caveat()`, and `require_datasets()`, with **Study period** and **Day / night** filters only.
+  - Use `page_header()`, `caveat()`, and `require_datasets()`, with **Study period** and **Time of day** filters only.
   - Responsive scrollable layout (no `100vh` CSS lock): full-width share bar, full-width map with wrapping horizontal key, and 3 box plots.
 - **3. Participant profiles (`3_Participants.py`)**
   - Keep the 2 cohort distribution plots by study period.
   - Update the section *Why exposure normalization matters for cross-participant comparisons* to strengthen the research explanation.
 - **4. Data quality (`4_Data_Quality.py`)**
-  - Use **Study period** only (no **Day / night** filter, since accuracy tests, questionnaires, and cross-day tracking gaps are not split by day or night).
+  - Use **Study period** only (no **Time of day** filter, since accuracy tests, questionnaires, and cross-day tracking gaps are not split by day or night).
   - Keep positional accuracy plots.
   - Replace the tracking coverage plot with a clearer view of untracked duration.
   - Revise questionnaire wording for clarity.
 
 ## Before merging a page
 
-- Only **Study period** and **Day / night** filters remain (no extra buttons), except the map-only category pills on Objective 2.
+- Only **Study period** and **Time of day** filters remain (no extra buttons), except the map-only category pills on Objective 2.
 - The filter row matches the **Filter row** rules: `required=True` on both controls, pinned with `sticky_filters()`, and checked by scrolling to the last chart and clicking a filter.
 - Colors match the Objective 1 baseline palette and adapt to `night_mode`.
 - Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels (check with the sidebar open).

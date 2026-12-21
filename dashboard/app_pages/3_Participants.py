@@ -17,7 +17,6 @@ from lib.data import load_tracks, require_datasets
 from lib.ui import page_header, sidebar_status, sticky_filters
 
 st.set_page_config(page_title="Objective 3: Participants", page_icon=":material/group:", layout="wide")
-sidebar_status()
 
 page_header(
     "3",
@@ -28,12 +27,11 @@ page_header(
 require_datasets()
 
 # --------------------------------------------------------------------------- #
-# Palette: Objective 1 baseline (see docs/design.md), neutrals follow night_mode
+# Palette: Objective 1 baseline (see design.md)
 # --------------------------------------------------------------------------- #
-NIGHT = bool(st.session_state.get("night_mode", False))
-INK, INK2, GRID = ("#fafafa", "#b0b8c4", "#30363d") if NIGHT else ("#191919", "#5c646c", "#e4e7ea")
-CARD_BG, CARD_BORDER = ("#161b22", "#30363d") if NIGHT else ("#ffffff", "#d8dde3")
-PALE = "#4a525c" if NIGHT else "#c9cfd6"
+INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+CARD_BG, CARD_BORDER = "#ffffff", "#d8dde3"
+PALE = "#c9cfd6"
 BLUE, ORANGE = "#257de0", "#f47230"
 YEAR_ORDER = ["2018", "2019"]
 YEAR_COLOR = {"2018": BLUE, "2019": ORANGE}

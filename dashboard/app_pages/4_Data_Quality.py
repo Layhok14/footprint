@@ -18,7 +18,6 @@ from lib.data_quality import (
 from lib.ui import page_header, sidebar_status, sticky_filters
 
 st.set_page_config(page_title="Objective 4: Data Quality", page_icon=":material/fact_check:", layout="wide")
-sidebar_status()
 
 page_header(
     "4",
@@ -29,14 +28,14 @@ page_header(
 require_datasets()
 
 # --------------------------------------------------------------------------- #
-# Palette: Objective 1 baseline (see docs/design.md), neutrals follow night_mode
+# Palette: Objective 1 baseline (see design.md)
 # --------------------------------------------------------------------------- #
 NIGHT = bool(st.session_state.get("night_mode", False))
 INK, INK2, GRID = ("#fafafa", "#b0b8c4", "#30363d") if NIGHT else ("#191919", "#5c646c", "#e4e7ea")
 CARD_BG, CARD_BORDER = ("#161b22", "#30363d") if NIGHT else ("#ffffff", "#d8dde3")
 PALE = "#4a525c" if NIGHT else "#c9cfd6"
 BLUE, ORANGE, YELLOW = "#257de0", "#f47230", "#f2a600"
-GREEN = "#0aac23" if NIGHT else "#008a17"
+GREEN = "#008a17"
 YEAR_COLOR = dict(zip(YEARS, [BLUE, ORANGE]))
 ENV_COLOR = dict(zip(ENV_ORDER, [YELLOW, ORANGE, GREEN, BLUE]))
 ENV_DASH = dict(zip(ENV_ORDER, [[1, 0], [6, 3], [2, 2], [8, 3, 2, 3]]))

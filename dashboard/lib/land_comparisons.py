@@ -8,9 +8,8 @@ from .land_use import LAND_USE_ORDER, composition, participant_shares
 
 
 def _show(chart, description: str) -> None:
-    dark = st.session_state.get("night_mode", False)
-    ink = "#fafafa" if dark else "#191919"
-    grid = "#424952" if dark else "#e6e6e6"
+    ink = "#191919"
+    grid = "#e4e7ea"
     chart = (
         chart.properties(background="transparent")
         .configure_axis(labelColor=ink, titleColor=ink, gridColor=grid, labelFontSize=15,
@@ -48,8 +47,7 @@ def render_people(periods: tuple[str, ...], day_night: tuple[str, ...]) -> None:
     st.caption("Each person contributes one percentage per category, including zero. The box spans "
                "the middle 50%, the line spans the full range and the vertical tick marks the median. "
                "The diamond pools hours across the same participants, giving longer recordings more weight.")
-    dark = st.session_state.get("night_mode", False)
-    ink = "#fafafa" if dark else "#191919"
+    ink = "#191919"
     base = alt.Chart(stats.reset_index()).encode(
         y=alt.Y("land_use:N", sort=LAND_USE_ORDER, title=None),
         x=alt.X("low:Q", axis=alt.Axis(tickCount=5), scale=alt.Scale(domain=[0, 100]), title="Share of recorded time (%)"),
