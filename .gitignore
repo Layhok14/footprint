@@ -21,3 +21,4 @@ docs/proposal.pdf
 *.aux
 *.tex
 *.pdf
+.DS_Store
