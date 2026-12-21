@@ -50,13 +50,6 @@ alt.data_transformers.disable_max_rows()
 
 st.markdown(f"""
 <style>
-.fp-kpis {{ display: grid; gap: 12px; margin: 4px 0 18px; }}
-.fp-kpi {{ height: 116px; box-sizing: border-box; padding: 14px 16px; overflow: hidden;
-           background: {CARD_BG}; border: 1px solid {CARD_BORDER}; border-radius: 8px; }}
-.fp-kpi-label, .fp-kpi-note {{ color: {INK2}; font-size: 0.85rem; white-space: nowrap;
-                               overflow: hidden; text-overflow: ellipsis; }}
-.fp-kpi-value {{ color: {INK}; font-size: 1.7rem; font-weight: 600; line-height: 1.45;
-                 white-space: nowrap; font-variant-numeric: tabular-nums; }}
 table.fp-table {{ width: 100%; border-collapse: collapse; margin: 4px 0 18px; }}
 table.fp-table th, table.fp-table td {{ border: none !important; border-bottom: 1px solid {GRID} !important;
     padding: 8px 12px 8px 0; text-align: left; vertical-align: top; color: {INK};
@@ -64,16 +57,6 @@ table.fp-table th, table.fp-table td {{ border: none !important; border-bottom: 
 table.fp-table th {{ color: {INK2}; font-weight: 600; }}
 </style>
 """, unsafe_allow_html=True)
-
-
-def kpi_row(items: list[tuple[str, str, str]]) -> None:
-    """Equal-height KPI boxes: (label, value, note)."""
-    boxes = "".join(
-        f"<div class='fp-kpi'><div class='fp-kpi-label'>{escape(label)}</div>"
-        f"<div class='fp-kpi-value'>{escape(value)}</div><div class='fp-kpi-note'>{escape(note)}</div></div>"
-        for label, value, note in items)
-    st.markdown(f"<div class='fp-kpis' style='grid-template-columns: repeat({len(items)}, minmax(0, 1fr))'>"
-                f"{boxes}</div>", unsafe_allow_html=True)
 
 
 def html_table(df: pd.DataFrame) -> None:
@@ -151,30 +134,10 @@ YEAR_SCALE = alt.Scale(domain=present_years, range=[YEAR_COLOR[y] for y in prese
 YEAR_LEGEND = alt.Legend(title="Study year", symbolType="circle", symbolOpacity=1)
 COVERAGE_SHAPE = alt.Shape("coverage_label:N", title="Coverage",
                            scale=alt.Scale(domain=COVERAGE_ORDER, range=["circle", "diamond"]))
-scope_years = "2018 and 2019 combined" if len(present_years) > 1 else present_years[0]
-scope_time = "day and night" if day_filter == "All" else f"{day_filter.lower()} only"
 
 n_low = int(summary["low_coverage"].sum())
-counts_by_year = summary["year"].value_counts()
-ids_note = " + ".join(f"{int(counts_by_year.get(y, 0))} in {y}" for y in present_years)
-ids_note += ", no overlap" if len(present_years) > 1 else ""
 sorted_rec = summary["records"].sort_values(ascending=False)
 top20_share = 100.0 * sorted_rec.iloc[:max(1, int(0.20 * len(sorted_rec)))].sum() / sorted_rec.sum()
-
-# --------------------------------------------------------------------------- #
-# Overview information
-# --------------------------------------------------------------------------- #
-st.subheader("Overview information")
-st.caption(f"{scope_years}, {scope_time}. One row is one processed movement segment, not a person, "
-           "a full trip, or a raw GPS point. A tracked ID is one participant ID in one study year.")
-kpi_row([
-    ("Total tracked IDs", f"{len(summary):,}", ids_note),
-    ("Total movement segments", f"{int(summary['records'].sum()):,}", f"Top 20% of IDs hold {top20_share:.0f}%"),
-    ("Total recorded hours", f"{summary['recorded_h'].sum():,.0f} h",
-     f"Median {summary['recorded_h'].median():,.0f} h per tracked ID"),
-    ("Total recorded distance", f"{summary['total_km'].sum():,.0f} km",
-     f"{n_low} tracked IDs with low coverage"),
-])
 
 # --------------------------------------------------------------------------- #
 # Why exposure normalization matters
