@@ -17,23 +17,15 @@ from lib.data import (
     load_tracks,
     missing_files,
 )
-from lib.ui import sidebar_status
 
 st.set_page_config(
     page_title="Footprints: Human Movement, Mondulkiri",
     layout="wide",
 )
 
-sidebar_status()
-
 # Baseline palette from Objective 1 (1_Day_Night_Mobility.py)
-NIGHT_MODE = bool(st.session_state.get("night_mode"))
-if NIGHT_MODE:
-    INK, INK2, GRID = "#fafafa", "#b0b8c4", "#30363d"
-    CARD_BG, CARD_BORDER, ROW_BORDER = "#161b22", "#30363d", "#262c34"
-else:
-    INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
-    CARD_BG, CARD_BORDER, ROW_BORDER = "#ffffff", "#d8dde3", "#e6eaee"
+INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
+CARD_BG, CARD_BORDER, ROW_BORDER = "#ffffff", "#d8dde3", "#e6eaee"
 
 BLUE = "#257de0"    # 2018 baseline
 ORANGE = "#f47230"  # 2019 baseline
@@ -590,17 +582,6 @@ st.markdown(
 
 st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
 
-# --------------------------------------------------------------------------- #
-# Context
-# --------------------------------------------------------------------------- #
-st.subheader("Context")
-st.markdown(
-    "Reference: Pepey A. et al. (2022). Mobility evaluation by GPS tracking in a rural, low-income "
-    "population in Cambodia. PLoS ONE 17(5): e0266460. Supplementary tables S1 to S4. "
-    "Each row is one movement segment, not a person, a full trip, or a raw GPS point. "
-    "This dashboard describes recorded movement and data quality; it does not estimate disease risk."
-)
-
 context_items = [
     (
         "Movement segment (row)",
@@ -609,10 +590,6 @@ context_items = [
     (
         "Tracked ID",
         "Anonymous label for one participant in one release (G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap.",
-    ),
-    (
-        "Study period",
-        "Two collection rounds: 2018 (rainy season, Apr to Sep) and 2019 (dry season, Feb to Apr).",
     ),
     (
         "Measurements",
@@ -631,7 +608,6 @@ rows_html = "".join(
     f'<tr><td class="term-cell">{term}</td><td>{meaning}</td></tr>'
     for term, meaning in context_items
 )
-st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
 # Key terms (plain visible table, no wrapper/expander)

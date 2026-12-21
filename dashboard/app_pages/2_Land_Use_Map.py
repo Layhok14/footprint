@@ -18,14 +18,13 @@ from lib.land_use import (
     load_records,
     map_cells,
 )
-from lib.ui import page_header, sidebar_status, sticky_filters
+from lib.ui import page_header, sticky_filters
 
 st.set_page_config(
     page_title="Objective 2: Land-use map",
     page_icon=":material/map:",
     layout="wide",
 )
-sidebar_status()
 
 page_header(
     "2",
@@ -56,7 +55,7 @@ with st.container(border=True, key="lu_filters"):
         )
     with col_day:
         day = st.segmented_control(
-            "Day / night",
+            "Time of day",
             ["All", "Day", "Night"],
             default="All",
             required=True,
@@ -156,5 +155,4 @@ warm_caches(
     all_periods,
     all_days,
     tuple(labels),
-    bool(st.session_state.get("night_mode")),
 )

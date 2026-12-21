@@ -66,8 +66,6 @@ def name(label: str) -> str:
 
 def tokens() -> dict[str, str]:
     """Text and grid inks from the Objective 1 baseline palette (design.md)."""
-    if st.session_state.get("night_mode"):
-        return {"ink": "#fafafa", "ink2": "#b0b8c4", "grid": "#30363d", "surface": "#0e1117"}
     return {"ink": "#191919", "ink2": "#5c646c", "grid": "#e4e7ea", "surface": "#ffffff"}
 
 
@@ -263,8 +261,7 @@ def _map_key_html() -> str:
 
 
 @st.cache_data(show_spinner=False, max_entries=64)
-def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple[str, ...],
-             night: bool = False) -> str | None:
+def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple[str, ...]) -> str | None:
     """Finished map page for one filter choice, cached so a repeat choice costs nothing."""
     records = load_records()
     cells, _ = map_cells(periods, day_night, ALL_LAND_USES, MIN_PARTICIPANTS)
@@ -281,11 +278,6 @@ def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple
                       min_zoom=9, max_zoom=16, zoom_start=11, scroll_wheel_zoom=False, control_scale=True,
                       zoom_snap=0.25, zoom_delta=0.5)  # quarter steps let the data fill a small frame
     folium.TileLayer("OpenStreetMap", control=False).add_to(view)
-    if night:
-        # Dim the light basemap so it sits on the dark page; the cell colours stay as they are.
-        view.get_root().header.add_child(folium.Element(
-            "<style>.leaflet-tile-pane{filter:brightness(.6) contrast(1.1) saturate(.8)}"
-            "body{background:#0e1117}</style>"))
     view.fit_bounds([[south, west], [north, east]], padding=(12, 12))
     rows = []
     for cell in cells.sort_values("hours", ascending=False).to_dict("records"):
@@ -314,7 +306,7 @@ def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: lis
     """
     if title:
         map_title()
-    html = map_html(periods, day_night, tuple(labels), bool(st.session_state.get("night_mode")))
+    html = map_html(periods, day_night, tuple(labels))
     if html is None:
         st.info("No map cells have at least five contributing tracked IDs for this selection.")
         return
@@ -323,22 +315,20 @@ def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: lis
     st.markdown(_map_key_html(), unsafe_allow_html=True)
 
 
-def _warm(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...],
-          night: bool) -> None:
-    """Fill the caches for every Study period x Day / night choice."""
+def _warm(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> None:
+    """Fill the caches for every Study period x Time of day choice."""
     for periods in [periods_all, *((p,) for p in periods_all)]:
         for day_night in [days_all, *((d,) for d in days_all)]:
             land_use_shares(periods, day_night)
             for measure in BOX_AXES:
                 box_stats(periods, day_night, measure)
-            map_html(periods, day_night, labels, night)
+            map_html(periods, day_night, labels)
 
 
 @st.cache_resource(show_spinner=False)
-def warm_caches(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...],
-                night: bool = False) -> threading.Thread:
-    """Start the cache warm-up once per server/theme, in the background, so the page is not held up."""
-    thread = threading.Thread(target=_warm, args=(periods_all, days_all, labels, night), daemon=True)
+def warm_caches(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> threading.Thread:
+    """Start the cache warm-up once per server, in the background, so the page is not held up."""
+    thread = threading.Thread(target=_warm, args=(periods_all, days_all, labels), daemon=True)
     add_script_run_ctx(thread, get_script_run_ctx())
     thread.start()
     return thread
