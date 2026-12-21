@@ -9,6 +9,7 @@ Rules for keeping every page in the Footprints dashboard clear, consistent, and 
 - **No cards inside cards.** Never put bordered boxes inside another bordered container.
 - **No visual clutter.** No emojis in headings or icons, no colored top or left border strips, no ALL-CAPS kickers above headings, and no divider line between every paragraph.
 - **Equal heights, single-line numbers.** Summary KPI boxes in a row must share one fixed height, and their main numbers must stay on one line (`white-space: nowrap`, `font-variant-numeric: tabular-nums`).
+- **No filler KPI subtitles.** Only include a third note line inside a KPI box if it adds new information (e.g., `151 in 2018 + 197 in 2019, no overlap`, a median, a raw `X of Y` count, or a data-quality flag). Do not repeat the section caption or raw column names like `Sum of Duration_h`.
 - **Wrap table text.** Use plain HTML tables (not `st.dataframe`) for glossary or text-heavy tables so sentences wrap cleanly without getting cut off on the right.
 - **Keep tables visible and unboxed.** Do not hide tables inside `st.expander` or wrap them in bordered box containers (like `.table-wrap`). Place each table directly under a clear section heading using horizontal rules only.
 
@@ -56,7 +57,11 @@ Always use **sentence case** and always label **both** axes. Do not leave an axi
 
 Other chart checks:
 
-- Add right/left padding and enough axis domain headroom so bar value labels and axis names never clip.
+- **Five chart elements.** Check every plot for: title (or caption), labeled axes, units, legend/key (when color or shape encodes a variable not already on an axis), and useful annotations (direct labels, medians, or threshold rules).
+- **Log-scale axes.** Match the axis title to the tick values. On a log-spaced axis showing raw units (`0.01`, `0.1`, `1`, `10`), label the axis `Measure (unit)` (e.g., `Duration (h)`) and explain the scale in plain words in the chart subtitle or caption: `"Log scale (each step is 10x larger)"`. Never stack parentheses like `Duration (h) (log scale)` or `Median (Duration (h))`. Only use `log10(Measure / unit)` if values themselves are pre-transformed.
+- **Readable font sizes.** Use one scale across charts: title `15 px`, subtitle `12 px`, axis titles `13 px`, tick and legend labels `12 px`, direct annotations `12 px` (secondary labels like Q1/Q3 `11 px`).
+- **Prevent clipping and label overlap (including with sidebar open).** Add padding and enough axis domain headroom so labels never clip. For 2-row horizontal box plots with labels above and below each box, use `height=alt.Step(115)` so Day and Night labels never collide. On narrow side-by-side line/area charts, use `height >= 260` and `orient="top"` legends so vertical y-axis titles never clip.
+- **Bar label contrast.** Use dark ink (`#191919`) for text drawn on light fills such as yellow (`#f2a600`) or light grey.
 - Match tooltip labels to the same `Measure (unit)` format as the axes.
 - Use standard SI abbreviations (`m`, `km`, `h`, `km/h`, `%`).
 
@@ -73,8 +78,9 @@ Apply the general rules above to every page, plus these page-specific changes:
   - Remove the search box and combine into one page.
   - Remove cumulative charts and per-person averages.
 - **2. Land-use map (`2_Land_Use_Map.py`)**
-  - Align colors with the baseline palette.
-  - Remove tabs and combine onto one screen: 1 horizontal stacked bar chart, 1 map, and the 3 box plots.
+  - Align colors with the baseline palette (dark ink on yellow stacked bar labels).
+  - Use `page_header()`, `caveat()`, and `require_datasets()`, with **Study period** and **Day / night** filters only.
+  - Responsive scrollable layout (no `100vh` CSS lock): full-width share bar, full-width map with wrapping horizontal key, and 3 box plots.
 - **3. Participant profiles (`3_Participants.py`)**
   - Keep the 2 cohort distribution plots by study period.
   - Update the section *Why exposure normalization matters for cross-participant comparisons* to strengthen the research explanation.
@@ -88,6 +94,7 @@ Apply the general rules above to every page, plus these page-specific changes:
 
 - Only **Study period** and **Day / night** filters remain (no extra buttons).
 - Colors match the Objective 1 baseline palette and adapt to `night_mode`.
-- Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels.
-- No nested cards, no em-dashes or en-dashes, no emojis in headings, and KPI boxes share one height with single-line numbers.
+- Both axes are labeled in sentence case using `Measure (unit)` with no clipped titles or labels (check with the sidebar open).
+- No stacked parentheses in axis titles or tooltips; log-spaced axes note the scale in the subtitle or caption.
+- No nested cards, no filler KPI subtitles, no em-dashes or en-dashes, no emojis in headings, and KPI boxes share one height with single-line numbers.
 - Text-heavy tables are visible under a clear heading, unboxed (no `.table-wrap` or `st.expander`), and wrap cleanly without cut-off sentences.

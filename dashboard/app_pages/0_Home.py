@@ -53,10 +53,11 @@ def _inject_home_css() -> None:
             border: 1px solid {CARD_BORDER};
             border-radius: 8px;
             padding: 18px 20px;
-            height: 138px;
+            height: 108px;
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
+            justify-content: center;
+            gap: 8px;
             box-sizing: border-box;
         }}
         .kpi-label {{
@@ -73,11 +74,6 @@ def _inject_home_css() -> None:
             line-height: 1.15;
             white-space: nowrap;
             font-variant-numeric: tabular-nums;
-        }}
-        .kpi-note {{
-            color: {INK2};
-            font-size: 0.82rem;
-            line-height: 1.35;
         }}
         .home-table {{
             width: 100%;
@@ -129,12 +125,11 @@ def _inject_home_css() -> None:
     )
 
 
-def _kpi_box(label: str, value: str, note: str) -> str:
+def _kpi_box(label: str, value: str) -> str:
     return (
         f'<div class="kpi-box">'
         f'  <div class="kpi-label">{label}</div>'
         f'  <div class="kpi-value">{value}</div>'
-        f'  <div class="kpi-note">{note}</div>'
         f'</div>'
     )
 
@@ -378,39 +373,26 @@ st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 # Overview information (4 equal-height boxes, single-line numbers)
 # --------------------------------------------------------------------------- #
 st.subheader("Overview information")
-st.caption("Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files.")
+st.caption(
+    f"Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files "
+    f"({ids_2018} tracked IDs in 2018 + {ids_2019} in 2019, no overlap)."
+)
 
 c1, c2, c3, c4 = st.columns(4, gap="medium")
 c1.markdown(
-    _kpi_box(
-        "Total movement segments",
-        f"{total_segments:,}",
-        "All rows across the 3 GPS track files",
-    ),
+    _kpi_box("Total movement segments", f"{total_segments:,}"),
     unsafe_allow_html=True,
 )
 c2.markdown(
-    _kpi_box(
-        "Total tracked IDs",
-        f"{total_ids:,}",
-        f"{ids_2018} in 2018 + {ids_2019} in 2019 (no overlap)",
-    ),
+    _kpi_box("Total tracked IDs", f"{total_ids:,}"),
     unsafe_allow_html=True,
 )
 c3.markdown(
-    _kpi_box(
-        "Total recorded hours",
-        f"{total_hours:,.0f} h",
-        "Sum of Duration_h across all rows",
-    ),
+    _kpi_box("Total recorded hours", f"{total_hours:,.0f} h"),
     unsafe_allow_html=True,
 )
 c4.markdown(
-    _kpi_box(
-        "Total recorded distance",
-        f"{total_distance:,.0f} km",
-        "Sum of Length_km across all rows",
-    ),
+    _kpi_box("Total recorded distance", f"{total_distance:,.0f} km"),
     unsafe_allow_html=True,
 )
 

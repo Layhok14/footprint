@@ -1,10 +1,10 @@
 """Charts for the Objective 2 land-use page, laid out as one fixed BI screen.
 
 The page shows a filter row, a 100% stacked share bar, a grid-and-bubble
-map and three box plots. Filters: study period, day / night and land use
-category. Colours follow the Objective 1 page (blue #257de0, yellow #f2a600,
-ink #191919 / #666666, grid #e6e6e6). Land-use hues stay fixed per category,
-so a filter never repaints a category.
+map and three box plots. Filters: study period and day / night. Colours follow
+the Objective 1 baseline neutrals (ink #191919 / #5c646c, grid #e4e7ea, and
+night mode tokens). Land-use hues stay fixed per category, so a filter never
+repaints a category.
 """
 
 from __future__ import annotations
@@ -34,22 +34,26 @@ DISPLAY = {
     "Unclassified (0)": "Unclassified",
     "Missing LU": "Missing",
 }
-CATEGORY = "Land use category"
+CATEGORY = "Land-use category"
 # The three focus measures, as rows of the share bar.
-MEASURE_TITLES = {"records": "Segments (count)", "hours": "Time (h)", "km": "Distance (km)"}
-SHARE_TITLE = "Focus measure share by land use category"
-MAP_TITLE = "Distribution of movement clusters by land use category"
-# "Travel" makes clear these describe the person's movement, not the device.
+MEASURE_TITLES = {"records": "Segments (count)", "hours": "Duration (h)", "km": "Distance (km)"}
+SHARE_TITLE = "Share of movement by land-use category"
+MAP_TITLE = "Movement clusters by land-use category"
 BOX_AXES = {
-    "Duration": "Travel duration (min)",
-    "Distance": "Travel distance (m)",
-    "Speed": "Travel speed (km/h)",
+    "Duration": "Duration (min)",
+    "Distance": "Distance (m)",
+    "Speed": "Speed (km/h)",
 }
-# Short enough to fit a third of the screen; the y axis names the land use category.
+# Short enough to fit a third of the screen; the y axis names the land-use category.
 BOX_TITLES = {
-    "Duration": "Travel duration per segment",
-    "Distance": "Travel distance per segment",
-    "Speed": "Travel speed per segment",
+    "Duration": "Segment duration",
+    "Distance": "Segment distance",
+    "Speed": "Segment speed",
+}
+# Text colour for percentage labels inside stacked bars (dark ink on yellow/light grey for contrast).
+LABEL_INK = {
+    "fields": "#191919",
+    "Missing LU": "#191919",
 }
 # Fixed hour bands keep bubble sizes comparable across filters.
 HOUR_CUTS = (1, 10, 100, 1000)
@@ -61,21 +65,22 @@ def name(label: str) -> str:
 
 
 def tokens() -> dict[str, str]:
-    """Text and grid inks from the Objective 1 page, including its night mode."""
+    """Text and grid inks from the Objective 1 baseline palette (design.md)."""
     if st.session_state.get("night_mode"):
         return {"ink": "#fafafa", "ink2": "#b0b8c4", "grid": "#30363d", "surface": "#0e1117"}
-    return {"ink": "#191919", "ink2": "#666666", "grid": "#e6e6e6", "surface": "#ffffff"}
+    return {"ink": "#191919", "ink2": "#5c646c", "grid": "#e4e7ea", "surface": "#ffffff"}
 
 
 def _style(chart: alt.TopLevelMixin) -> alt.TopLevelMixin:
     t = tokens()
-    return (chart.configure(font="Source Sans Pro, sans-serif", background="transparent", padding=8)
+    return (chart.configure(font="Source Sans Pro, sans-serif", background="transparent",
+                            padding={"left": 6, "right": 12, "top": 18, "bottom": 6})
             .configure_view(strokeWidth=0)
-            .configure_axis(labelColor=t["ink2"], titleColor=t["ink"], gridColor=t["grid"],
-                            domainColor=t["grid"], tickColor=t["grid"], labelFontSize=14,
-                            titleFontSize=14, titleFontWeight=600, titlePadding=8)
-            .configure_title(color=t["ink"], subtitleColor=t["ink2"], fontSize=17, fontWeight=700,
-                             subtitleFontSize=13, anchor="middle", frame="bounds", offset=10))
+            .configure_axis(labelColor=t["ink2"], titleColor=t["ink2"], gridColor=t["grid"],
+                            domainColor=t["grid"], tickColor=t["grid"], labelFontSize=12,
+                            titleFontSize=13, titleFontWeight="normal", titlePadding=6)
+            .configure_title(color=t["ink"], subtitleColor=t["ink2"], fontSize=15, fontWeight=600,
+                             subtitleFontSize=12, anchor="start", frame="bounds", offset=10))
 
 
 def _color(labels: list[str]) -> alt.Color:
@@ -87,46 +92,56 @@ def legend(labels: list[str]) -> None:
     """One shared colour key for every chart on the page."""
     t = tokens()
     items = "".join(
-        f'<span style="display:inline-flex;align-items:center;gap:7px;margin-right:22px">'
-        f'<span style="width:14px;height:14px;border-radius:3px;background:{color_of(label)}"></span>'
+        f'<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">'
+        f'<span style="width:13px;height:13px;border-radius:3px;flex:none;background:{color_of(label)}"></span>'
         f'{escape(name(label))}</span>' for label in labels)
-    st.markdown(f'<div style="font-size:15px;color:{t["ink"]};margin:2px 0">'
-                f'<b style="margin-right:16px">{CATEGORY}</b>{items}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;'
+                f'font-size:14px;color:{t["ink"]};margin:4px 0 8px">'
+                f'<b style="white-space:nowrap">{CATEGORY}</b>{items}</div>', unsafe_allow_html=True)
 
 
-def share_bar(summary: pd.DataFrame, labels: list[str]) -> alt.Chart:
-    """100% stacked horizontal bars: each category's share of segments, time and distance."""
+def share_bar(summary: pd.DataFrame, labels: list[str], height: int = 320) -> alt.Chart:
+    """100% stacked horizontal bars: each category's share of segments, duration and distance."""
     t = tokens()
     rows = []
     for measure, title in MEASURE_TITLES.items():
         part = summary[["land_use", measure, f"{measure}_pct"]].rename(
             columns={measure: "total", f"{measure}_pct": "share_pct"})
+        if measure == "records":
+            part["total_label"] = part["total"].map(lambda v: f"{v:,.0f} segments")
+        elif measure == "hours":
+            part["total_label"] = part["total"].map(lambda v: f"{v:,.1f} h")
+        else:
+            part["total_label"] = part["total"].map(lambda v: f"{v:,.1f} km")
         rows.append(part.assign(measure=title))
     data = pd.concat(rows, ignore_index=True)
     data["category"] = data["land_use"].map(name)
     data["order"] = data["land_use"].map({label: i for i, label in enumerate(labels)})
     data["label"] = data["share_pct"].map(lambda v: f"{v:.0f}%" if v >= 6 else "")
+    data["label_color"] = data["land_use"].map(lambda x: LABEL_INK.get(x, "#ffffff"))
 
     base = alt.Chart(data).encode(
-        y=alt.Y("measure:N", sort=list(MEASURE_TITLES.values()), title="Focus measure",
+        y=alt.Y("measure:N", sort=list(MEASURE_TITLES.values()), title="Measure",
                 scale=alt.Scale(paddingInner=.3, paddingOuter=.15),
                 axis=alt.Axis(labelPadding=8, ticks=False, domain=False)),
-        x=alt.X("share_pct:Q", stack="normalize", title="Share of the measure's total (%)",
+        x=alt.X("share_pct:Q", stack="normalize", title="Share of total (%)",
                 axis=alt.Axis(format="%", values=[0, .25, .5, .75, 1], grid=True)),
         order=alt.Order("order:Q"),
     )
     bars = base.mark_bar(stroke=t["surface"], strokeWidth=2).encode(
         color=_color(labels),
-        tooltip=[alt.Tooltip("category:N", title=CATEGORY), alt.Tooltip("measure:N", title="Focus measure"),
-                 alt.Tooltip("share_pct:Q", title="Share (%)", format=".1f"),
-                 alt.Tooltip("total:Q", title="Total", format=",.1f")],
+        tooltip=[alt.Tooltip("category:N", title=CATEGORY), alt.Tooltip("measure:N", title="Measure"),
+                 alt.Tooltip("share_pct:Q", title="Share of total (%)", format=".1f"),
+                 alt.Tooltip("total_label:N", title="Total")],
     )
-    text = base.mark_text(color="#ffffff", fontSize=15, fontWeight="bold", align="center").encode(
-        x=alt.X("mid:Q", stack=None), text="label:N",
+    text = base.mark_text(fontSize=13, fontWeight="bold", align="center").encode(
+        x=alt.X("mid:Q", stack=None),
+        text="label:N",
+        color=alt.Color("label_color:N", scale=None, legend=None),
     ).transform_stack(stack="share_pct", groupby=["measure"], sort=[alt.SortField("order")],
                       as_=["start", "end"], offset="normalize"
                       ).transform_calculate(mid="(datum.start + datum.end) / 2")
-    return _style((bars + text).properties(height="container", title=SHARE_TITLE))
+    return _style((bars + text).properties(height=height, title=SHARE_TITLE))
 
 
 @st.cache_data(show_spinner=False)
@@ -136,8 +151,8 @@ def box_stats(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str
 
 
 def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
-             labels: list[str]) -> alt.Chart | None:
-    """Box (P25–P75), whiskers (P5–P95) and median for one segment measure."""
+             labels: list[str], height: int = 270) -> alt.Chart | None:
+    """Box (P25 to P75), whiskers (P5 to P95) and median for one segment measure."""
     t = tokens()
     stats = box_stats(periods, day_night, measure)
     if stats.empty:
@@ -149,10 +164,10 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
     unit = UNITS[measure]
     y = alt.Y("category:N", sort=[name(x) for x in shown], title=CATEGORY,
               scale=alt.Scale(paddingInner=.3, paddingOuter=.15),
-              axis=alt.Axis(labelLimit=110, labelPadding=8, ticks=False, domain=False))
+              axis=alt.Axis(labelLimit=95, labelPadding=6, ticks=False, domain=False))
     x_scale = alt.Scale(domain=[0, float(stats["p95"].max()) * 1.05], nice=False)
     tips = [alt.Tooltip("category:N", title=CATEGORY),
-            alt.Tooltip("records:Q", title="Segments", format=",d"),
+            alt.Tooltip("records:Q", title="Number of segments (count)", format=",d"),
             alt.Tooltip("p05:Q", title=f"5th percentile ({unit})", format=",.2f"),
             alt.Tooltip("q1:Q", title=f"25th percentile ({unit})", format=",.2f"),
             alt.Tooltip("median:Q", title=f"Median ({unit})", format=",.2f"),
@@ -161,13 +176,13 @@ def box_plot(periods: tuple[str, ...], day_night: tuple[str, ...], measure: str,
     base = alt.Chart(stats).encode(y=y, tooltip=tips)
     whisker = base.mark_rule(color=t["ink2"], strokeWidth=1.6).encode(
         x=alt.X("p05:Q", title=BOX_AXES[measure], scale=x_scale,
-                axis=alt.Axis(tickCount=5, grid=True)), x2="p95:Q")
+                axis=alt.Axis(tickCount=4, grid=True)), x2="p95:Q")
     caps = [base.mark_tick(color=t["ink2"], size=14, thickness=1.6).encode(x=f"{p}:Q")
             for p in ("p05", "p95")]
     box = base.mark_bar(cornerRadius=3, opacity=.9).encode(x="q1:Q", x2="q3:Q", color=_color(shown))
     median = base.mark_tick(color=t["ink"], thickness=3).encode(x="median:Q")
     chart = alt.layer(whisker, *caps, box, median).properties(
-        height="container", title=BOX_TITLES[measure])
+        height=height, title=BOX_TITLES[measure])
     return _style(chart)
 
 
@@ -217,7 +232,7 @@ class _CellLayers(MacroElement):
             });
             grid.addTo(map);
             bubbles.addTo(map);
-            L.control.layers(null, {"Grid cells (land use category)": grid, "Bubbles (hours per cell)": bubbles},
+            L.control.layers(null, {"Grid cells (land-use category)": grid, "Bubbles (hours per cell)": bubbles},
                              {collapsed: true, position: "topright"}).addTo(map);
         })();
     {% endmacro %}""")
@@ -230,20 +245,22 @@ class _CellLayers(MacroElement):
 
 
 def _map_key_html() -> str:
-    """Compact vertical key to the right of the map: grid cell, then bubble sizes."""
+    """Compact wrapping horizontal key below the full-width map."""
     t = tokens()
-    bands = ["<1", "1–10", "10–100", "100–1k", "≥1k"]
-    rows = "".join(
-        f'<div style="display:flex;align-items:center;gap:6px;margin:1px 0">'
-        f'<span style="width:22px;display:flex;justify-content:center">'
+    bands = ["< 1", "1 to 10", "10 to 100", "100 to 1k", ">= 1k"]
+    bubbles = "".join(
+        f'<span style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap">'
+        f'<span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px">'
         f'<span style="display:inline-block;width:{2 * r}px;height:{2 * r}px;border-radius:50%;'
-        f'background:{t["ink2"]};opacity:.65"></span></span><span style="white-space:nowrap">{b}</span></div>'
+        f'background:{t["ink2"]};opacity:.65"></span></span>{b}</span>'
         for r, b in zip(RADII, bands))
-    return (f'<div style="font-size:12px;color:{t["ink"]};line-height:1.15">'
-            f'<div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">'
-            f'<span style="flex:none;width:14px;height:14px;border:1px solid {t["ink2"]};background:{t["ink2"]}33"></span>'
-            f'<span style="white-space:nowrap"><b>Grid</b> ≈ 0.55 km</span></div>'
-            f'<b style="white-space:nowrap">Hours per cell</b>{rows}</div>')
+    return (f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;'
+            f'font-size:13px;color:{t["ink"]};margin-top:8px">'
+            f'<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap">'
+            f'<span style="flex:none;width:13px;height:13px;border:1px solid {t["ink2"]};background:{t["ink2"]}33"></span>'
+            f'<b>Grid cell</b> (approx. 0.55 km)</span>'
+            f'<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px">'
+            f'<b style="white-space:nowrap">Hours per cell:</b>{bubbles}</span></div>')
 
 
 @st.cache_data(show_spinner=False, max_entries=64)
@@ -284,37 +301,36 @@ def map_html(periods: tuple[str, ...], day_night: tuple[str, ...], labels: tuple
     return view.get_root().render()
 
 
-def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 300) -> None:
+def render_map(periods: tuple[str, ...], day_night: tuple[str, ...], labels: list[str], height: int = 440) -> None:
     """Grid + bubble: each privacy-safe cell is shaded and carries a bubble sized by hours."""
     t = tokens()
-    st.markdown(f'<div style="text-align:center;font-size:17px;font-weight:700;color:{t["ink"]};'
-                f'margin:0 0 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div style="text-align:left;font-size:15px;font-weight:600;color:{t["ink"]};'
+                f'margin:0 0 8px 4px">{MAP_TITLE}</div>', unsafe_allow_html=True)
     html = map_html(periods, day_night, tuple(labels), bool(st.session_state.get("night_mode")))
     if html is None:
-        st.info("No map cells have at least five contributing IDs for this selection.")
+        st.info("No map cells have at least five contributing tracked IDs for this selection.")
         return
-    map_col, key_col = st.columns([5, 1], gap="small", vertical_alignment="center")
-    with map_col:
-        # A plain HTML frame: when the cached page is unchanged, the browser keeps the map as it is.
-        st.iframe(html, height=height, alt="Map of movement clusters by land use category.")
-    with key_col:
-        st.markdown(_map_key_html(), unsafe_allow_html=True)
+    # A plain HTML frame at full container width so it never squeezes when the sidebar is open.
+    st.iframe(html, height=height, alt="Map of movement clusters by land-use category.")
+    st.markdown(_map_key_html(), unsafe_allow_html=True)
 
 
-def _warm(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> None:
-    """Fill the caches for every Study period × Day / night choice (all categories)."""
+def _warm(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...],
+          night: bool) -> None:
+    """Fill the caches for every Study period x Day / night choice."""
     for periods in [periods_all, *((p,) for p in periods_all)]:
         for day_night in [days_all, *((d,) for d in days_all)]:
             land_use_shares(periods, day_night)
             for measure in BOX_AXES:
                 box_stats(periods, day_night, measure)
-            map_html(periods, day_night, labels)
+            map_html(periods, day_night, labels, night)
 
 
 @st.cache_resource(show_spinner=False)
-def warm_caches(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...]) -> threading.Thread:
-    """Start the cache warm-up once per server, in the background, so the page is not held up."""
-    thread = threading.Thread(target=_warm, args=(periods_all, days_all, labels), daemon=True)
+def warm_caches(periods_all: tuple[str, ...], days_all: tuple[str, ...], labels: tuple[str, ...],
+                night: bool = False) -> threading.Thread:
+    """Start the cache warm-up once per server/theme, in the background, so the page is not held up."""
+    thread = threading.Thread(target=_warm, args=(periods_all, days_all, labels, night), daemon=True)
     add_script_run_ctx(thread, get_script_run_ctx())
     thread.start()
     return thread

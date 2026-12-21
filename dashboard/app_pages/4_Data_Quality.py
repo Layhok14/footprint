@@ -117,7 +117,7 @@ tq = track_quality()
 # --------------------------------------------------------------------------- #
 with st.container(border=True):
     period = st.segmented_control("Study period", ["All", *YEARS], default="All", width="stretch") or "All"
-    st.caption("Filters Tracking coverage and Data quality summary. Questionnaire and Positional accuracy always show all data.")
+    st.caption("Filters Data quality summary, Tracking coverage, and Questionnaire. Positional accuracy always shows all data.")
 years = YEARS if period == "All" else [period]
 scope = " and ".join(YEARS) + " combined" if period == "All" else period
 quest = questionnaire_data(tuple(years))
@@ -130,12 +130,15 @@ holes = tq["holes"][tq["holes"]["year"].isin(years)]
 gap_totals = tq["gap_totals"][tq["gap_totals"]["year"].isin(years)]
 files = tq["files"][tq["files"]["year"].isin(years)]
 n_records = int(files["records"].sum())
-recorded_h = float(gap_totals["recorded_h"].sum())
+recorded_h, unrecorded_h = float(gap_totals["recorded_h"].sum()), float(gap_totals["unrecorded_h"].sum())
 tracks_with_hole = int((track["holes"] > 0).sum())
 under_half = int((track["coverage_pct"] < 50).sum())
 lu_share = tq["shares"]["Land use"]
 lu_share = lu_share[lu_share["year"].isin(years)].groupby("category", observed=False)[["records", "hours"]].sum()
 unclassified_records, unclassified_hours = int(lu_share.loc["0", "records"]), float(lu_share.loc["0", "hours"])
+
+ids_note = " + ".join(f"{int((person['year'] == y).sum())} in {y}" for y in years)
+ids_note += ", no overlap" if len(years) > 1 else ""
 
 # --------------------------------------------------------------------------- #
 # Overview information
@@ -144,8 +147,8 @@ section("Overview information")
 st.caption(f"{scope}. One row is one processed movement segment, not a person, a full trip, or a raw GPS point.")
 kpi_row([
     ("Total movement segments", f"{n_records:,}", "0 removed by this project"),
-    ("Total tracked IDs", f"{len(person):,}", "no overlap" if len(years) > 1 else ""),
-    ("Total recorded hours", f"{recorded_h:,.0f} h", "Sum of segment durations"),
+    ("Total tracked IDs", f"{len(person):,}", ids_note),
+    ("Total recorded hours", f"{recorded_h:,.0f} h", ""),
     ("Total untracked hours", f"{unrecorded_h:,.0f} h", "Gaps over 5 minutes inside tracks"),
 ])
 
@@ -454,126 +457,3 @@ show((rem_bars + rem_off + rem_labels).properties(height=alt.Step(48)),
      "Median untracked time and median reported time off, by what participants said")
 st.caption("Blue: time with no GPS record. Dark sliver at the start: time participants said the device was off. "
            "Only participants with both a questionnaire and GPS tracks.")
-
-# --------------------------------------------------------------------------- #
-# Positional accuracy
-# --------------------------------------------------------------------------- #
-ENV_SCALE = alt.Scale(domain=ENV_ORDER, range=[ENV_COLOR[e] for e in ENV_ORDER])
-
-
-def scatter_panel(env: str) -> alt.LayerChart:
-    limit = 45
-    fixes = acc["sample"][acc["sample"]["Environment"] == env]
-    inside = fixes[(fixes["east_m"].abs() <= limit) & (fixes["north_m"].abs() <= limit)]
-    theta = np.linspace(0, 2 * np.pi, 121)
-    rings = pd.concat([pd.DataFrame({"radius": f"{r} m", "x": r * np.cos(theta), "y": r * np.sin(theta),
-                                     "order": range(len(theta))}) for r in (5, 10, 20)])
-    axis = alt.Axis(values=[-40, -20, 0, 20, 40], grid=False)
-    scale = alt.Scale(domain=[-limit, limit], nice=False)
-    points = alt.Chart(inside).mark_circle(size=18, opacity=0.5, color=ENV_COLOR[env]).encode(
-        x=alt.X("east_m:Q", title="Distance east (m)", scale=scale, axis=axis),
-        y=alt.Y("north_m:Q", title="Distance north (m)", scale=scale, axis=axis),
-        tooltip=[alt.Tooltip("accuracy_m:Q", title="Positional error (m)", format=".1f")])
-    ring_lines = alt.Chart(rings).mark_line(color=INK2, strokeWidth=1, opacity=0.8).encode(
-        x="x:Q", y="y:Q", detail="radius:N", order="order:Q")
-    ring_labels = alt.Chart(pd.DataFrame({"x": [0, 0, 0], "y": [7.5, 12.5, 22.5], "text": ["5", "10", "20 m"]})
-                            ).mark_text(color=INK2, fontSize=11).encode(x="x:Q", y="y:Q", text="text:N")
-    cross = alt.Chart(pd.DataFrame({"x": [0], "y": [0]})).mark_point(
-        shape="cross", size=110, color=INK, filled=True, stroke=CARD_BG, strokeWidth=1, opacity=1).encode(
-        x="x:Q", y="y:Q")
-    return (points + ring_lines + ring_labels + cross).properties(height=300)
-
-
-st.subheader("Positional accuracy")
-st.caption("GPS test at one fixed point per environment. Positional error: distance from a fix to the true point. "
-           "Not filtered by study period.")
-kpi_row([(env, f"{error.loc[env, 'mean (m)']:.1f} m",
-          f"{error.loc[env, '% within 10 m']:.0f}% of fixes within 10 m") for env in ENV_ORDER])
-
-st.markdown("**Where the fixes fall around the true point**")
-panels = st.columns(len(ENV_ORDER))
-for panel, env in zip(panels, ENV_ORDER):
-    with panel:
-        st.markdown(env)
-        show(scatter_panel(env), f"Scatter of test fixes around the true point in {env}")
-st.caption("Cross: true point. Rings: 5, 10 and 20 m from it. Sample of 1,500 fixes per panel, view cut at 45 m.")
-
-left, right = st.columns(2, gap="large")
-with left:
-    st.markdown("**Share of fixes within a given distance**")
-    ecdf = acc["ecdf"][acc["ecdf"]["measure"] == "Accuracy"]
-    lines = alt.Chart(ecdf).mark_line(strokeWidth=2).encode(
-        x=alt.X("distance_m:Q", title="Positional error (m)", scale=alt.Scale(domain=[0, 60], nice=False)),
-        y=alt.Y("share_pct:Q", title="Share of fixes (%)", scale=alt.Scale(domain=[0, 100])),
-        color=alt.Color("Environment:N", scale=ENV_SCALE,
-                        legend=alt.Legend(title="Test environment", symbolStrokeWidth=3, symbolSize=260)),
-        strokeDash=alt.StrokeDash("Environment:N", scale=alt.Scale(
-            domain=ENV_ORDER, range=[ENV_DASH[e] for e in ENV_ORDER]), legend=None),
-        tooltip=[alt.Tooltip("Environment:N", title="Test environment"),
-                 alt.Tooltip("distance_m:Q", title="Positional error (m)"),
-                 alt.Tooltip("share_pct:Q", title="Share of fixes (%)", format=".1f")])
-    thresholds = pd.DataFrame({"distance_m": [5, 10, 20], "label": ["5 m", "10 m", "20 m"]})
-    rules = alt.Chart(thresholds).mark_rule(color=INK2, strokeDash=[4, 3]).encode(x="distance_m:Q")
-    rule_labels = alt.Chart(thresholds).mark_text(align="left", dx=4, dy=-6, color=INK2, fontSize=12).encode(
-        x="distance_m:Q", y=alt.datum(3), text="label:N")
-    show((rules + rule_labels + lines).properties(height=300),
-         "Cumulative share of test fixes by positional error, one line per environment")
-    st.caption(f"Axis cut at 60 m. Largest error: {acc['facts']['max_error_m']:.0f} m.")
-
-with right:
-    st.markdown("**Mean positional error, recalculated vs published**")
-    order = [*ENV_ORDER, "All"]
-    val = pd.DataFrame({"Environment": order, "recalculated": error.loc[order, "mean (m)"].to_numpy(),
-                        "published": PUBLISHED_ACCURACY.loc[order, "mean (m)"].to_numpy()})
-    val["label"] = val["recalculated"].map(lambda v: f"{v:.1f} m")
-    y_val = alt.Y("Environment:N", sort=order, title="Test environment", axis=alt.Axis(ticks=False, domain=False))
-    val_tips = [alt.Tooltip("Environment:N", title="Test environment"),
-                alt.Tooltip("recalculated:Q", title="Recalculated error (m)", format=".2f"),
-                alt.Tooltip("published:Q", title="Published error (m)", format=".2f")]
-    val_bars = alt.Chart(val).mark_bar(cornerRadiusEnd=4, height=28).encode(
-        y=y_val,
-        x=alt.X("recalculated:Q", title="Positional error (m)", scale=alt.Scale(
-            domain=[0, float(val[["recalculated", "published"]].to_numpy().max()) * 1.2], nice=False)),
-        color=alt.Color("Environment:N", scale=alt.Scale(
-            domain=order, range=[*(ENV_COLOR[e] for e in ENV_ORDER), INK2]), legend=None),
-        tooltip=val_tips)
-    val_ticks = alt.Chart(val).mark_tick(color=INK, thickness=3, size=40).encode(
-        y=y_val, x="published:Q", tooltip=val_tips)
-    val_labels = alt.Chart(val).mark_text(align="left", dx=9, color=INK, fontSize=13).encode(
-        y=y_val, x="recalculated:Q", text="label:N")
-    show((val_bars + val_ticks + val_labels).properties(height=300),
-         "Recalculated and published mean positional error by environment")
-    st.caption("Bar: recalculated. Dark tick: published (S2 Table, Pepey et al. 2022).")
-
-st.markdown("**Mean positional error of each GPS device**")
-y_env = alt.Y("Environment:N", sort=ENV_ORDER, title="Test environment", axis=alt.Axis(ticks=False, domain=False))
-dots = alt.Chart(acc["device"]).mark_circle(size=150, opacity=0.9, stroke=CARD_BG, strokeWidth=2).encode(
-    y=y_env,
-    x=alt.X("accuracy_mean_m:Q", title="Positional error (m)",
-            scale=alt.Scale(domain=[0, float(acc["device"]["accuracy_mean_m"].max()) * 1.1], nice=False)),
-    color=alt.Color("Environment:N", scale=ENV_SCALE, legend=None),
-    tooltip=[alt.Tooltip("Environment:N", title="Test environment"), alt.Tooltip("Device:N", title="GPS device"),
-             alt.Tooltip("accuracy_mean_m:Q", title="Positional error (m)", format=".1f"),
-             alt.Tooltip("fixes:Q", title="Number of fixes (count)", format=",")])
-pooled = pd.DataFrame({"Environment": ENV_ORDER, "mean_m": error.loc[ENV_ORDER, "mean (m)"].to_numpy()})
-ticks = alt.Chart(pooled).mark_tick(color=INK, thickness=3, size=34).encode(
-    y=y_env, x="mean_m:Q", tooltip=[alt.Tooltip("mean_m:Q", title="Positional error (m)", format=".1f")])
-show((dots + ticks).properties(height=260),
-     "Mean positional error of each tested device, grouped by environment")
-st.caption("One dot: one GPS device. Dark tick: mean of all devices.")
-
-st.markdown("**Accuracy and precision by environment**")
-html_table(pd.DataFrame({
-    "Test environment": order,
-    "Accuracy, recalculated (m)": [f"{error.loc[e, 'mean (m)']:.1f}" for e in order],
-    "Accuracy, published (m)": [f"{PUBLISHED_ACCURACY.loc[e, 'mean (m)']:.1f}" for e in order],
-    "Precision, recalculated (m)": [f"{precision.loc[e, 'mean (m)']:.1f}" for e in order],
-    "Precision, published (m)": [f"{PUBLISHED_PRECISION.loc[e, 'mean (m)']:.1f}" for e in order],
-}))
-st.caption("Accuracy: mean distance to the true point. Precision: mean distance to the average of all fixes.")
-
-# --------------------------------------------------------------------------- #
-# Summary audit table
-# --------------------------------------------------------------------------- #
-st.subheader("Data quality summary")
-html_table(summary_table())

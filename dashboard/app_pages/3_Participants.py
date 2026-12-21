@@ -201,6 +201,9 @@ point_tips = [alt.Tooltip("pid:N", title="Tracked ID"), alt.Tooltip("coverage_la
               alt.Tooltip("records:Q", title="Number of movement segments (count)", format=",")]
 flag_rule = alt.Chart(pd.DataFrame({"x": [MIN_RECORDED_H]})).mark_rule(
     color=INK2, strokeDash=[4, 3]).encode(x="x:Q")
+flag_label = alt.Chart(pd.DataFrame({"x": [MIN_RECORDED_H], "label": [f" {MIN_RECORDED_H:.0f} h"]})).mark_text(
+    align="left", baseline="top", dy=6, color=INK2, fontSize=11).encode(
+    x="x:Q", y=alt.value(0), text="label:N")
 
 
 def id_points(y: alt.Y) -> alt.Chart:
@@ -213,14 +216,14 @@ def id_points(y: alt.Y) -> alt.Chart:
 left, right = st.columns(2, gap="large")
 with left:
     st.markdown(f"**Step 1. Raw total distance mostly measures tracking time (ρ = {rho_raw:.2f})**")
-    show((id_points(alt.Y("total_km:Q", title="Total recorded distance (km)")) + flag_rule).properties(height=330),
+    show((id_points(alt.Y("total_km:Q", title="Total recorded distance (km)")) + flag_rule + flag_label).properties(height=330),
          "Total recorded distance against recorded time, one point per tracked ID")
     st.caption("One point: one tracked ID. Hollow diamond: low coverage. Dashed line: 24 h.")
 with right:
     st.markdown(f"**Step 2. Distance per recorded hour removes that link (ρ = {rho_norm:.2f})**")
     rate_cap = float(cov["km_per_h"].quantile(0.99)) * 1.15 or 1.0
     show((id_points(alt.Y("km_per_h:Q", title="Distance per recorded hour (km/h)",
-                          scale=alt.Scale(domain=[0, rate_cap], nice=False))) + flag_rule).properties(height=330),
+                          scale=alt.Scale(domain=[0, rate_cap], nice=False))) + flag_rule + flag_label).properties(height=330),
          "Distance per recorded hour against recorded time, one point per tracked ID")
     st.caption("ρ: Spearman rank correlation with recorded time. View cut at the 99th percentile.")
 
