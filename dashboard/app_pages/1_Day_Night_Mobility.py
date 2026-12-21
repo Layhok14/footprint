@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import caveat, page_header, sidebar_status
+from lib.ui import page_header, sidebar_status
 
 st.set_page_config(
     page_title="Objective 1: Day and night mobility", page_icon="", layout="wide"
@@ -25,7 +25,6 @@ page_header(
     "Day and night mobility",
     "How do recorded mobility patterns differ between day and night?",
 )
-caveat()
 
 require_datasets()
 

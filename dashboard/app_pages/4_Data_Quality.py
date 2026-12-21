@@ -16,7 +16,7 @@ from lib.data_quality import (
     ENV_ORDER, ERROR_COLUMNS, PUBLISHED_ACCURACY, PUBLISHED_POINTS, PUBLISHED_PRECISION, PUBLISHED_TRACKS,
     YEARS, accuracy_data, questionnaire_data, track_quality,
 )
-from lib.ui import caveat, page_header, sidebar_status
+from lib.ui import page_header, sidebar_status
 
 st.set_page_config(page_title="Objective 4: Data Quality", page_icon=":material/fact_check:", layout="wide")
 sidebar_status()
@@ -27,7 +27,6 @@ page_header(
     "How do positional accuracy across environments and dataset completeness limitations "
     "affect the interpretation of the recorded mobility patterns?",
 )
-caveat()
 require_datasets()
 
 # --------------------------------------------------------------------------- #
