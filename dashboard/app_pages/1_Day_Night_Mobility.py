@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from lib.data import load_tracks, require_datasets
-from lib.ui import page_header, sidebar_status
+from lib.ui import page_header, sidebar_status, sticky_filters
 
 st.set_page_config(
     page_title="Objective 1: Day and night mobility", page_icon="", layout="wide"
@@ -448,13 +448,15 @@ def period_distribution_charts(
 # --------------------------------------------------------------------------- #
 tracks = load_tracks()
 
-with st.container(border=True):
+sticky_filters("dn_filters")  # the filter row stays at the top while scrolling
+with st.container(border=True, key="dn_filters"):
     filter_cols = st.columns([1.0, 1.0], vertical_alignment="bottom")
     with filter_cols[0]:
         year_filter = st.segmented_control(
             "Study period",
             ["All", *YEAR_ORDER],
             default="All",
+            required=True,
             width="stretch",
             help="2018 and 2019 are separate study years; tracked IDs are not linked across years.",
         )
@@ -463,6 +465,7 @@ with st.container(border=True):
             "Day / night",
             ["All", *DAYNIGHT_ORDER],
             default="All",
+            required=True,
             width="stretch",
         )
 
@@ -477,6 +480,13 @@ if period != "All":
 if frame.empty:
     st.warning("No records match the current filters.")
     st.stop()
+
+scope_period = "2018 and 2019 combined" if year_filter == "All" else year_filter
+scope_day = "day and night" if period == "All" else period.lower()
+st.caption(
+    f"Showing {scope_period} ({scope_day}): {len(frame):,} movement segments, "
+    f"{frame['Duration_h'].sum():,.0f} recorded hours."
+)
 
 # --------------------------------------------------------------------------- #
 # Charts: segment counts + distributions for all three measures
