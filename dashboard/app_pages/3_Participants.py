@@ -40,7 +40,7 @@ DAYNIGHT_ORDER = ["Day", "Night"]
 MIN_RECORDED_H = 24.0
 MIN_SEGMENTS = 500
 STRICT_RECORDED_H = 72.0
-COVERAGE_ORDER = ["Standard coverage", f"Low coverage (under {MIN_RECORDED_H:.0f} h or under {MIN_SEGMENTS} segments)"]
+COVERAGE_ORDER = ["Standard coverage", "Low coverage"]
 SHIFT_BANDS = ["Under 10", "10 to 20", "20 to 40", "40 or more"]
 
 alt.data_transformers.disable_max_rows()
@@ -228,7 +228,8 @@ with left:
         height=330, title="Total distance by recorded time"),
          "Total recorded distance against recorded time, one point per tracked ID")
     st.caption(f"**Step 1. Raw total distance mostly measures tracking time (ρ = {rho_raw:.2f}).** "
-               "One point: one tracked ID. Hollow diamond: low coverage. Dashed line: 24 h.")
+               f"One point: one tracked ID. Diamond: low coverage (under {MIN_RECORDED_H:.0f} h or under "
+               f"{MIN_SEGMENTS} segments). Dashed line: {MIN_RECORDED_H:.0f} h.")
 with right:
     rate_cap = float(cov["km_per_h"].quantile(0.99)) * 1.15 or 1.0
     show((id_points(alt.Y("km_per_h:Q", title="Distance per recorded hour (km/h)",
@@ -328,7 +329,7 @@ def level_box_plot(part: pd.DataFrame, measure_label: str, unit: str) -> alt.Lay
     ]
     base = alt.Chart(part).encode(y=y_enc, tooltip=tips)
     whisker = base.mark_rule(color=INK2, strokeWidth=1.8).encode(
-        x=alt.X("p05:Q", title=measure_label, scale=alt.Scale(domain=[0, x_max], nice=True),
+        x=alt.X("p05:Q", title=measure_label, scale=alt.Scale(domain=[0, x_max], nice=False),
                 axis=alt.Axis(tickCount=5)),
         x2="p95:Q",
     )
