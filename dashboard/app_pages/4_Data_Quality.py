@@ -230,7 +230,6 @@ missing = (quest["missing"][quest["missing"]["Round"] == shown_round]
            .sort_values("missing_pct", ascending=False).copy())
 missing["label"] = missing["missing_pct"].map(lambda v: f"{v:.0f}%")
 missing["high"] = missing["missing_pct"] >= 90
-n_high = int(missing["high"].sum())
 miss_y = alt.Y("question:N", sort=missing["question"].tolist(), title="Place asked about",
                axis=alt.Axis(ticks=False, domain=False, labelPadding=8, labelOverlap=False, minExtent=Y_LABEL_WIDTH))
 miss_x = alt.X("missing_pct:Q", title="Share of participants with no answer (%)",
@@ -246,8 +245,8 @@ miss_labels = alt.Chart(missing).mark_text(align="left", dx=6, fontSize=13).enco
     color=alt.condition("datum.high", alt.value(INK), alt.value(INK2)))
 show((miss_bars + miss_labels).properties(
     height=alt.Step(28),
-    title=f"Share of participants with no answer by place asked about, {shown_round.lower()} round"),
-     f"Share of {shown_round.lower()}-round participants with no answer, per place asked about")
+    title=f"Top 3 places with no answer, {shown_round.lower()} round"),
+     f"Top 3 places with no answer, {shown_round.lower()} round")
 
 removals_matched = quest["removals"].copy()
 removals_matched["covered_h"] = np.minimum(removals_matched["declared_h"], removals_matched["unrecorded_h"])
@@ -304,6 +303,6 @@ rem_labels = alt.Chart(compare).mark_text(align="left", dx=8, fontSize=12, color
     text="label:N")
 show((rem_bars + rem_labels).properties(
     height=alt.Step(48),
-    title="Share of untracked time by reported device-off time and what participants said"),
+    title="Share of untracked time by reported device-off time vs what participants said"),
      "Share of untracked time explained by reported device-off time versus unexplained untracked time, "
      "by what participants said")
