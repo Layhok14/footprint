@@ -735,24 +735,8 @@ context_items = [
         "Duration (h), distance (km), and speed (km/h). Medians are shown beside totals so extreme values do not skew the picture.",
     ),
     (
-        "Adjusting for tracking time",
-        "Also called exposure normalization: dividing totals by recorded hours (for example, km per hour) so people tracked longer do not look more active.",
-    ),
-    (
-        "GPS fix",
-        "One single location reading recorded by a GPS device at a moment in time. Used in the static accuracy test to measure how far a reading lands from the true fixed spot.",
-    ),
-    (
-        "Static GPS accuracy test",
-        f"A separate test of {len(tests):,} readings from {tests['Device'].nunique()} devices placed at fixed spots in House, Forest, Plantation, and Open Space. Used in Objective 4 to measure GPS error (m).",
-    ),
-    (
         "Low coverage",
         "A tracked ID with under 24 recorded hours or under 500 segments. Flagged in Objective 3 to check if results change, never deleted.",
-    ),
-    (
-        "Untracked period",
-        "A gap longer than 5 minutes inside a track. It means no GPS signal was saved, not that the person stayed still (Objective 4).",
     ),
 ]
 rows_html = "".join(
