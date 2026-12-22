@@ -8,13 +8,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import altair as alt
+import numpy as np
 import pandas as pd
 import streamlit as st
 
 from lib.data import (
     DATASET_DOWNLOAD_URL,
     datasets_available,
+    inventory,
+    load_removals,
+    load_tests,
     load_tracks,
+    load_visits,
     missing_files,
 )
 
@@ -401,6 +406,152 @@ def _segments_by_land_use_chart(df: pd.DataFrame) -> alt.Chart:
     )
 
 
+def _recorded_hours_by_id_chart(df: pd.DataFrame) -> alt.Chart:
+    """Preview of Objective 3: spread of recorded hours across tracked IDs."""
+    by_id = (
+        df.groupby(["year", "ID"], observed=True, as_index=False)
+        .agg(hours=("Duration_h", "sum"), rows=("ID", "size"))
+    )
+    band_order = ["Under 24 h", "24 to 72 h", "3 to 7 d", "1 to 2 wk", "Over 2 wk"]
+    by_id["band"] = pd.cut(
+        by_id["hours"],
+        bins=[0, 24, 72, 168, 336, np.inf],
+        labels=band_order,
+    ).astype(str)
+    summary = (
+        by_id.groupby("band", observed=False)
+        .size()
+        .reindex(band_order, fill_value=0)
+        .rename("ids")
+        .reset_index()
+    )
+    total = int(summary["ids"].sum())
+    summary["share_pct"] = summary["ids"] / total * 100.0
+    summary["low_cov"] = summary["band"] == "Under 24 h"
+    summary["label"] = summary.apply(
+        lambda r: f"{int(r['ids'])} ({r['share_pct']:.0f}%)", axis=1
+    )
+    max_ids = int(summary["ids"].max())
+
+    base = alt.Chart(summary).encode(
+        x=alt.X(
+            "band:N",
+            title="Recorded hours per tracked ID",
+            sort=band_order,
+            axis=alt.Axis(labelAngle=0, labelFontSize=12, grid=False, titlePadding=8),
+        ),
+        y=alt.Y(
+            "ids:Q",
+            title="Number of tracked IDs (count)",
+            scale=alt.Scale(domain=[0, max_ids * 1.2]),
+            axis=alt.Axis(tickCount=5, gridColor=GRID, titlePadding=10),
+        ),
+        color=alt.condition(
+            alt.datum.low_cov,
+            alt.value(ORANGE),
+            alt.value(BLUE),
+        ),
+        tooltip=[
+            alt.Tooltip("band:N", title="Recorded hours band"),
+            alt.Tooltip("ids:Q", title="Number of tracked IDs (count)", format=","),
+            alt.Tooltip("share_pct:Q", title="Share of tracked IDs (%)", format=".1f"),
+        ],
+    )
+    bars = base.mark_bar(width={"band": 0.65})
+    labels = base.mark_text(
+        dy=-8, baseline="bottom", align="center", fontSize=12, fontWeight="bold"
+    ).encode(text="label:N", color=alt.value(INK))
+
+    return (
+        (bars + labels)
+        .properties(
+            height=260,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
+            title=alt.TitleParams(
+                "Tracked IDs by recorded hours",
+                anchor="middle",
+                offset=12,
+                fontSize=15,
+                color=INK,
+            ),
+        )
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
+        .configure_view(stroke=None)
+    )
+
+
+def _test_fixes_by_env_chart(tests: pd.DataFrame) -> alt.Chart:
+    """Preview of Objective 4: static GPS test fixes by environment."""
+    env_order = ["House", "Forest", "Plantation", "Open Space"]
+    env_colors = {
+        "Open Space": "#f2a600",
+        "House": ORANGE,
+        "Forest": "#008a17",
+        "Plantation": BLUE,
+    }
+    summary = (
+        tests.groupby("Environment", observed=True, as_index=False)
+        .agg(fixes=("N", "size"), devices=("Device", "nunique"))
+    )
+    total = int(summary["fixes"].sum())
+    summary["share_pct"] = summary["fixes"] / total * 100.0
+    summary["label"] = summary.apply(
+        lambda r: f"{int(r['fixes']):,} ({r['share_pct']:.0f}%)", axis=1
+    )
+    max_fixes = int(summary["fixes"].max())
+
+    base = alt.Chart(summary).encode(
+        y=alt.Y(
+            "Environment:N",
+            title="Test environment",
+            sort=env_order,
+            scale=alt.Scale(paddingInner=0.35, paddingOuter=0.25),
+            axis=alt.Axis(labelFontSize=12, labelLimit=130, grid=False, titlePadding=10),
+        ),
+        x=alt.X(
+            "fixes:Q",
+            title="Number of test fixes (count)",
+            scale=alt.Scale(domain=[0, max_fixes * 1.55]),
+            axis=alt.Axis(format="~s", tickCount=5, gridColor=GRID, titlePadding=8),
+        ),
+        color=alt.Color(
+            "Environment:N",
+            scale=alt.Scale(
+                domain=env_order,
+                range=[env_colors[e] for e in env_order],
+            ),
+            legend=None,
+        ),
+        tooltip=[
+            alt.Tooltip("Environment:N", title="Test environment"),
+            alt.Tooltip("fixes:Q", title="Number of test fixes (count)", format=","),
+            alt.Tooltip("share_pct:Q", title="Share of test fixes (%)", format=".1f"),
+            alt.Tooltip("devices:Q", title="GPS devices tested (count)", format=","),
+        ],
+    )
+    bars = base.mark_bar(height={"band": 0.68})
+    labels = base.mark_text(
+        dx=8, align="left", baseline="middle", fontSize=12, fontWeight="bold"
+    ).encode(text="label:N", color=alt.value(INK))
+
+    return (
+        (bars + labels)
+        .properties(
+            height=260,
+            padding={"left": 8, "right": 16, "top": 16, "bottom": 8},
+            title=alt.TitleParams(
+                "Static GPS test fixes by environment",
+                anchor="middle",
+                offset=12,
+                fontSize=15,
+                color=INK,
+            ),
+        )
+        .configure_axis(labelColor=INK, titleColor=INK2, domainColor=GRID, tickColor=GRID, labelFontSize=12, titleFontSize=13)
+        .configure_view(stroke=None)
+    )
+
+
 # --------------------------------------------------------------------------- #
 # Header
 # --------------------------------------------------------------------------- #
@@ -408,7 +559,7 @@ _inject_home_css()
 
 st.title("Footprints")
 st.markdown(
-    "Human movement GPS tracks from Kaev Seima, Mondulkiri, Cambodia (2018 to 2019)."
+    "A guide to the GPS movement data collected in Kaev Seima, Mondulkiri, Cambodia (2018 and 2019)."
 )
 
 if not datasets_available():
@@ -427,9 +578,13 @@ if not datasets_available():
     st.stop()
 
 # --------------------------------------------------------------------------- #
-# Load tracks
+# Load tracks and supporting tables
 # --------------------------------------------------------------------------- #
 tracks = load_tracks()
+tests = load_tests()
+visits = load_visits()
+removals = load_removals()
+file_inv = inventory()
 
 total_segments = len(tracks)
 total_hours = float(tracks["Duration_h"].sum())
@@ -444,15 +599,28 @@ rows_2019 = int((tracks["year"] == "2019").sum())
 hours_2018 = float(tracks.loc[tracks["year"] == "2018", "Duration_h"].sum())
 hours_2019 = float(tracks.loc[tracks["year"] == "2019", "Duration_h"].sum())
 
+id_stats = tracks.groupby(["year", "ID"], observed=True).agg(
+    hours=("Duration_h", "sum"), rows=("ID", "size")
+)
+min_id_h = float(id_stats["hours"].min())
+median_id_h = float(id_stats["hours"].median())
+max_id_h = float(id_stats["hours"].max())
+low_cov_ids = int(((id_stats["hours"] < 24) | (id_stats["rows"] < 500)).sum())
+survey_ids_total = int(visits["ID"].nunique())
+matched_survey_ids = int(
+    len(
+        (set(tracks.loc[tracks["year"] == "2018", "ID"]) & set(visits.loc[visits["Round"] == "Rainy", "ID"]))
+        | (set(tracks.loc[tracks["year"] == "2019", "ID"]) & set(visits.loc[visits["Round"] == "Dry", "ID"]))
+    )
+)
+
 # --------------------------------------------------------------------------- #
 # About the dataset (top section)
 # --------------------------------------------------------------------------- #
 st.subheader("About the dataset")
 st.markdown(
     "Researchers in **Kaev Seima district, Mondulkiri** gave GPS loggers to men aged **13 to 60** "
-    "for about **two weeks** to record where people went during daily work in fields, plantations, "
-    "and forests. Two rounds were collected to cover both seasons, followed by short questionnaires "
-    "on land visits and times participants removed the device."
+    "for about **two weeks** to record daily movement through fields, plantations, and forests."
 )
 
 st.markdown(
@@ -462,12 +630,12 @@ st.markdown(
         <tr>
           <th>Study year</th>
           <th>Season</th>
-          <th>Collection dates</th>
-          <th class="num">Enrolled participants</th>
-          <th>Tracked IDs (range)</th>
-          <th class="num">Movement segments</th>
-          <th class="num">Recorded hours (h)</th>
-          <th>Source CSV files</th>
+          <th>Dates</th>
+          <th class="num">Enrolled</th>
+          <th>With GPS tracks</th>
+          <th class="num">Segments</th>
+          <th class="num">Recorded time (h)</th>
+          <th>Files</th>
         </tr>
       </thead>
       <tbody>
@@ -500,15 +668,135 @@ st.markdown(
 st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------- #
+# Released data files (connects all 6 CSVs to Objectives 1 to 4)
+# --------------------------------------------------------------------------- #
+st.subheader("Released data files")
+
+content_labels = {
+    "GPStracks2018.csv": "Participant GPS tracks",
+    "GPStracks2019-part1.csv": "Participant GPS tracks",
+    "GPStracks2019-part2.csv": "Participant GPS tracks",
+    "GPS_tests_AllEnvironments.csv": "Device accuracy test",
+    "Questionnaire_GPS_FollowUp_DeclaredRemovals.csv": "Survey: times device was taken off",
+    "Questionnaire_GPS_FollowUp_Visits.csv": "Survey: places visited in 2 weeks",
+}
+
+inv_rows_html = []
+for row in file_inv.to_dict(orient="records"):
+    uid_val = row["unique IDs"]
+    uid = (
+        f"{int(uid_val):,}"
+        if pd.notna(uid_val)
+        else f"{tests['Device'].nunique()} devices"
+    )
+    size_mb = float(row["size (MB)"])
+    size_txt = f"{size_mb:.1f} MB" if size_mb >= 0.1 else f"{size_mb * 1000:.1f} KB"
+    inv_rows_html.append(
+        "<tr>"
+        f"<td><strong>{row['file']}</strong></td>"
+        f"<td>{content_labels.get(row['file'], row['kind'].capitalize())}</td>"
+        f'<td class="num">{int(row["rows"]):,}</td>'
+        f'<td class="num">{int(row["columns"])}</td>'
+        f'<td class="num">{uid}</td>'
+        f'<td class="num">{size_txt}</td>'
+        "</tr>"
+    )
+
+st.markdown(
+    f"""
+    <table class="home-table">
+      <thead>
+        <tr>
+          <th>File</th>
+          <th>What it contains</th>
+          <th class="num">Rows</th>
+          <th class="num">Columns</th>
+          <th class="num">Tracked IDs</th>
+          <th class="num">Size</th>
+        </tr>
+      </thead>
+      <tbody>
+        {"".join(inv_rows_html)}
+      </tbody>
+    </table>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Questionnaire and GPS track linkage (context for Objective 4)
+# --------------------------------------------------------------------------- #
+st.subheader("Questionnaire and GPS track linkage")
+
+link_rows_html = []
+tot_tracked = tot_asked = tot_both = tot_tr_only = tot_q_only = 0
+for yr, rnd_label, rnd_key in [("2018", "2018 (Rainy)", "Rainy"), ("2019", "2019 (Dry)", "Dry")]:
+    tr_ids = set(tracks.loc[tracks["year"] == yr, "ID"])
+    q_ids = set(visits.loc[visits["Round"] == rnd_key, "ID"])
+    both = len(tr_ids & q_ids)
+    tr_only = len(tr_ids - q_ids)
+    q_only = len(q_ids - tr_ids)
+    tot_tracked += len(tr_ids)
+    tot_asked += len(q_ids)
+    tot_both += both
+    tot_tr_only += tr_only
+    tot_q_only += q_only
+    link_rows_html.append(
+        "<tr>"
+        f"<td><strong>{rnd_label}</strong></td>"
+        f'<td class="num">{len(tr_ids):,}</td>'
+        f'<td class="num">{len(q_ids):,}</td>'
+        f'<td class="num">{both:,}</td>'
+        f'<td class="num">{tr_only:,}</td>'
+        f'<td class="num">{q_only:,}</td>'
+        "</tr>"
+    )
+link_rows_html.append(
+    "<tr>"
+    "<td><strong>Total</strong></td>"
+    f'<td class="num"><strong>{tot_tracked:,}</strong></td>'
+    f'<td class="num"><strong>{tot_asked:,}</strong></td>'
+    f'<td class="num"><strong>{tot_both:,}</strong></td>'
+    f'<td class="num"><strong>{tot_tr_only:,}</strong></td>'
+    f'<td class="num"><strong>{tot_q_only:,}</strong></td>'
+    "</tr>"
+)
+
+st.markdown(
+    f"""
+    <table class="home-table">
+      <thead>
+        <tr>
+          <th>Study round</th>
+          <th class="num">Has GPS tracks</th>
+          <th class="num">Has survey</th>
+          <th class="num">Has both</th>
+          <th class="num">GPS only</th>
+          <th class="num">Survey only</th>
+        </tr>
+      </thead>
+      <tbody>
+        {"".join(link_rows_html)}
+      </tbody>
+    </table>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
 # Objectives
 # --------------------------------------------------------------------------- #
 st.subheader("Objectives")
 st.markdown(
     """
-- **Objective 1: Day and night mobility.** Compare segment counts, duration, distance, and speed between day and night.
-- **Objective 2: Land-use map.** See where movement was recorded and compare shares across land-use types.
-- **Objective 3: Participant profiles.** Compare individuals and see how uneven tracking time affects totals.
-- **Objective 4: Data quality.** Check GPS positional accuracy, tracking coverage, and follow-up questionnaires.
+- **Objective 1: Day and night mobility.** Compare how often, how long, how far, and how fast people moved during the day versus at night.
+- **Objective 2: Land-use map.** Show where movement happened and compare shares across fields, built-up areas, plantations, and forest.
+- **Objective 3: Participant profiles.** Compare individuals fairly by dividing distance by recorded time, so longer tracking does not inflate totals.
+- **Objective 4: Data quality.** Check GPS accuracy across environments, missing time gaps in tracks, and follow-up survey answers.
 """
 )
 
@@ -516,24 +804,36 @@ st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
 
 context_items = [
     (
-        "Movement segment (row)",
-        "One recorded interval from Start to End with duration, distance, speed, day/night label, land use, and coordinates.",
+        "Movement segment (one row)",
+        "One short interval between two GPS points, recording time, distance, speed, day or night, land use, and location. It is not a full trip or a single person.",
     ),
     (
         "Tracked ID",
-        "Anonymous label for one participant in one release (G001 in 2018, G_II_001 in 2019). The 151 and 197 IDs do not overlap.",
+        "An anonymous code for one participant in one year (G001 in 2018, G_II_001 in 2019). The 151 IDs in 2018 and 197 IDs in 2019 do not overlap.",
     ),
     (
-        "Measurements",
-        "Duration_h (h), Length_km (km), and Speed_km_h (km/h). Medians sit beside totals so extreme values do not dominate.",
+        "Key measurements",
+        "Duration (h), distance (km), and speed (km/h). Medians are shown beside totals so extreme values do not skew the picture.",
     ),
     (
-        "Exposure normalization",
-        "Dividing totals by recorded hours (for example, km per recorded h) so participants tracked longer do not dominate comparisons.",
+        "Adjusting for tracking time",
+        "Also called exposure normalization: dividing totals by recorded hours (for example, km per hour) so people tracked longer do not look more active.",
     ),
     (
-        "Static accuracy tests",
-        "Separate file of 42,377 fixed-point GPS fixes across House, Forest, Plantation, and Open Space used in Objective 4 to measure positional error (m).",
+        "GPS fix",
+        "One single location reading recorded by a GPS device at a moment in time. Used in the static accuracy test to measure how far a reading lands from the true fixed spot.",
+    ),
+    (
+        "Static GPS accuracy test",
+        f"A separate test of {len(tests):,} readings from {tests['Device'].nunique()} devices placed at fixed spots in House, Forest, Plantation, and Open Space. Used in Objective 4 to measure GPS error (m).",
+    ),
+    (
+        "Low coverage",
+        "A tracked ID with under 24 recorded hours or under 500 segments. Flagged in Objective 3 to check if results change, never deleted.",
+    ),
+    (
+        "Untracked period",
+        "A gap longer than 5 minutes inside a track. It means no GPS signal was saved, not that the person stayed still (Objective 4).",
     ),
 ]
 rows_html = "".join(
@@ -568,10 +868,6 @@ st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 # Overview information (4 equal-height boxes, single-line numbers)
 # --------------------------------------------------------------------------- #
 st.subheader("Overview information")
-st.caption(
-    f"Unfiltered totals for 2018 and 2019 combined across all 3 GPS track files "
-    f"({ids_2018} tracked IDs in 2018 + {ids_2019} in 2019, no overlap)."
-)
 
 c1, c2, c3, c4 = st.columns(4, gap="medium")
 c1.markdown(
@@ -588,6 +884,26 @@ c3.markdown(
 )
 c4.markdown(
     _kpi_box("Total recorded distance", f"{total_distance:,.0f} km"),
+    unsafe_allow_html=True,
+)
+
+st.markdown("<div style='height: 0.75rem;'></div>", unsafe_allow_html=True)
+
+d1, d2, d3, d4 = st.columns(4, gap="medium")
+d1.markdown(
+    _kpi_box("Median time per ID", f"{median_id_h:.0f} h"),
+    unsafe_allow_html=True,
+)
+d2.markdown(
+    _kpi_box("Low-coverage IDs", f"{low_cov_ids:,}"),
+    unsafe_allow_html=True,
+)
+d3.markdown(
+    _kpi_box("Static accuracy fixes", f"{len(tests):,}"),
+    unsafe_allow_html=True,
+)
+d4.markdown(
+    _kpi_box("Survey participants", f"{survey_ids_total:,}"),
     unsafe_allow_html=True,
 )
 
@@ -613,3 +929,14 @@ with preview_left:
     st.altair_chart(_segments_by_daynight_chart(tracks), width="stretch")
 with preview_right:
     st.altair_chart(_segments_by_land_use_chart(tracks), width="stretch")
+
+st.markdown("<div style='height: 1rem;'></div>", unsafe_allow_html=True)
+
+# --------------------------------------------------------------------------- #
+# Recorded hours and static GPS test fixes (previews of Objectives 3 and 4)
+# --------------------------------------------------------------------------- #
+obj34_left, obj34_right = st.columns([1, 1], gap="large")
+with obj34_left:
+    st.altair_chart(_recorded_hours_by_id_chart(tracks), width="stretch")
+with obj34_right:
+    st.altair_chart(_test_fixes_by_env_chart(tests), width="stretch")
