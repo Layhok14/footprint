@@ -21,7 +21,7 @@ st.set_page_config(page_title="Objective 3: Participants", page_icon=":material/
 page_header(
     "3",
     "Participant profiles",
-    "How do movement characteristics (duration, segment length, and speed) vary across "
+    "How do movement characteristics (duration, distance, and speed) vary across "
     "individual participants when accounting for unequal observation coverage?",
 )
 require_datasets()
@@ -30,8 +30,8 @@ require_datasets()
 # Palette: Objective 1 baseline (see design.md)
 # --------------------------------------------------------------------------- #
 INK, INK2, GRID = "#191919", "#5c646c", "#e4e7ea"
-CARD_BG, CARD_BORDER = "#ffffff", "#d8dde3"
-PALE = "#c9cfd6"
+# Neutrals for anything that is not a study year: blue and orange always mean 2018 and 2019.
+PALE, SLATE = "#c9cfd6", "#8a949e"
 BLUE, ORANGE = "#257de0", "#f47230"
 YEAR_ORDER = ["2018", "2019"]
 YEAR_COLOR = {"2018": BLUE, "2019": ORANGE}
@@ -66,10 +66,15 @@ def html_table(df: pd.DataFrame) -> None:
 
 
 def style(chart):
-    return (chart.configure(background="transparent", padding={"left": 8, "right": 28, "top": 8, "bottom": 8})
-            .configure_axis(gridColor=GRID, domainColor=GRID, tickColor=GRID, labelColor=INK2, titleColor=INK2,
-                            labelFontSize=12, titleFontSize=13, titleFontWeight="normal", labelLimit=220)
+    """One chart style, matching the Objective 1 and 2 titles, axes and spacing."""
+    return (chart.configure(background="transparent", padding={"left": 8, "right": 16, "top": 12, "bottom": 8})
+            .configure_axis(gridColor=GRID, gridDash=[2, 2], domainColor=GRID, tickColor=GRID,
+                            labelColor=INK, titleColor=INK2, labelFontSize=12, titleFontSize=13,
+                            titleFontWeight="normal", labelLimit=220)
+            .configure_axisX(titlePadding=8)
+            .configure_axisY(titlePadding=10)
             .configure_view(stroke=None)
+            .configure_title(color=INK, fontSize=15, fontWeight=600, anchor="middle", offset=10)
             .configure_legend(labelColor=INK, titleColor=INK2, orient="top", labelFontSize=12, titleFontSize=12,
                               labelLimit=0))
 
@@ -115,7 +120,7 @@ def compute_participant_data(years: tuple[str, ...], daynight: str) -> tuple[pd.
     dist_rows = []
     for measure_label, unit, seg_col, id_col in [
         ("Duration (min)", "min", "dur_min", "med_dur_min"),
-        ("Length (m)", "m", "len_m", "med_len_m"),
+        ("Distance (m)", "m", "len_m", "med_len_m"),
         ("Speed (km/h)", "km/h", "Speed_km_h", "med_speed_kmh"),
     ]:
         for level, vals in [
@@ -219,21 +224,22 @@ def id_points(y: alt.Y) -> alt.Chart:
 
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown(f"**Step 1. Raw total distance mostly measures tracking time (ρ = {rho_raw:.2f})**")
-    show((id_points(alt.Y("total_km:Q", title="Total recorded distance (km)")) + flag_rule + flag_label).properties(height=330),
+    show((id_points(alt.Y("total_km:Q", title="Total recorded distance (km)")) + flag_rule + flag_label).properties(
+        height=330, title="Total distance by recorded time"),
          "Total recorded distance against recorded time, one point per tracked ID")
-    st.caption("One point: one tracked ID. Hollow diamond: low coverage. Dashed line: 24 h.")
+    st.caption(f"**Step 1. Raw total distance mostly measures tracking time (ρ = {rho_raw:.2f}).** "
+               "One point: one tracked ID. Hollow diamond: low coverage. Dashed line: 24 h.")
 with right:
-    st.markdown(f"**Step 2. Distance per recorded hour removes that link (ρ = {rho_norm:.2f})**")
     rate_cap = float(cov["km_per_h"].quantile(0.99)) * 1.15 or 1.0
     show((id_points(alt.Y("km_per_h:Q", title="Distance per recorded hour (km/h)",
-                          scale=alt.Scale(domain=[0, rate_cap], nice=False))) + flag_rule + flag_label).properties(height=330),
+                          scale=alt.Scale(domain=[0, rate_cap], nice=False))) + flag_rule + flag_label).properties(
+        height=330, title="Distance per recorded hour by recorded time"),
          "Distance per recorded hour against recorded time, one point per tracked ID")
-    st.caption("ρ: Spearman rank correlation with recorded time. View cut at the 99th percentile.")
+    st.caption(f"**Step 2. Distance per recorded hour removes that link (ρ = {rho_norm:.2f}).** "
+               "ρ: Spearman rank correlation with recorded time. View cut at the 99th percentile.")
 
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown(f"**Step 3. Normalizing moves {shift_20:.0f}% of tracked IDs by more than 20 percentile points**")
     cov["shift_band"] = pd.cut(cov["rank_shift_pp"], [-0.1, 10, 20, 40, 100.1], labels=SHIFT_BANDS).astype(str)
     shift = cov.groupby("shift_band").size().reindex(SHIFT_BANDS, fill_value=0).rename("ids").reset_index()
     shift["share"] = shift["ids"] / shift["ids"].sum() * 100
@@ -248,12 +254,14 @@ with left:
                   alt.Tooltip("share:Q", title="Share of tracked IDs (%)", format=".1f")]
     shift_bars = alt.Chart(shift).mark_bar(cornerRadiusEnd=4, width={"band": 0.6}).encode(
         x=shift_x, y=shift_y, tooltip=shift_tips,
-        color=alt.condition("datum.large", alt.value(BLUE), alt.value(PALE)))
+        color=alt.condition("datum.large", alt.value(SLATE), alt.value(PALE)))
     shift_labels = alt.Chart(shift).mark_text(dy=-8, color=INK, fontSize=13).encode(
         x=shift_x, y=shift_y, text="label:N")
-    show((shift_bars + shift_labels).properties(height=300),
+    show((shift_bars + shift_labels).properties(
+        height=300, title="Share of tracked IDs by change in percentile rank"),
          "Share of tracked IDs by how far their rank moves after normalization")
-    st.caption("Rank by total distance compared with rank by distance per recorded hour. Blue: more than 20 points.")
+    st.caption(f"**Step 3. Normalizing moves {shift_20:.0f}% of tracked IDs by more than 20 percentile points.** "
+               "Rank by total distance compared with rank by distance per recorded hour. Dark bars: more than 20 points.")
 
 with right:
     st.markdown("**Step 4. Does the result depend on the low-coverage cut-off?**")
@@ -273,7 +281,7 @@ with right:
     st.caption("If ρ with distance per hour stays near 0 and the median stays similar on every row, "
                "the result does not depend on where the cut-off is set.")
 
-st.markdown("**Method decisions**")
+st.subheader("Method decisions")
 html_table(pd.DataFrame([
     ("Unit of comparison", "One tracked ID: one participant ID in one study year.",
      "2018 and 2019 use different ID series, so they are never linked."),
@@ -293,65 +301,69 @@ html_table(pd.DataFrame([
 ], columns=["Decision", "What we did", "Why"]))
 
 # --------------------------------------------------------------------------- #
-# Tracked-ID vs. pooled segment distributions
+# Box plots (full width, one per measure, aligned with Objectives 1 and 2)
 # --------------------------------------------------------------------------- #
 LEVEL_ORDER = ["Tracked IDs (medians)", "All segments (pooled)"]
-LEVEL_COLORS = [BLUE, ORANGE]
+LEVEL_COLORS = [SLATE, PALE]
 dist_df = pooled["dist"]
 
-st.subheader("Tracked-ID vs. pooled segment distributions")
-st.caption("Blue: each tracked ID counts once (per-ID median). Orange: every segment counts equally.")
-st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
-for col_ui, (measure_label, unit) in zip(
-    st.columns(3, gap="small"),
-    [("Duration (min)", "min"), ("Length (m)", "m"), ("Speed (km/h)", "km/h")],
-):
-    part = dist_df[dist_df["measure"] == measure_label]
-    if part.empty:
-        continue
+
+def level_box_plot(part: pd.DataFrame, measure_label: str, unit: str) -> alt.LayerChart:
+    """Box (P25 to P75), whiskers (P5 to P95), median and mean for each aggregation level."""
     x_max = float(max(part["p95"].max(), part["mean"].max())) * 1.08 or 1.0
     y_enc = alt.Y(
         "level:N", sort=LEVEL_ORDER, title="Aggregation level",
-        scale=alt.Scale(paddingInner=0.45, paddingOuter=0.45),
-        axis=alt.Axis(labelLimit=130, ticks=False, domain=False),
+        scale=alt.Scale(paddingInner=0.55, paddingOuter=0.5),
+        axis=alt.Axis(labelFontWeight="bold", ticks=False, domain=False),
     )
     tips = [
         alt.Tooltip("level:N", title="Aggregation level"),
         alt.Tooltip("count:Q", title="Number of observations (count)", format=","),
-        alt.Tooltip("p05:Q", title=f"P05 ({unit})", format=",.2f"),
-        alt.Tooltip("q1:Q", title=f"Q1 ({unit})", format=",.2f"),
+        alt.Tooltip("p05:Q", title=f"5th percentile ({unit})", format=",.2f"),
+        alt.Tooltip("q1:Q", title=f"25th percentile ({unit})", format=",.2f"),
         alt.Tooltip("median:Q", title=f"Median ({unit})", format=",.2f"),
         alt.Tooltip("mean:Q", title=f"Mean ({unit})", format=",.2f"),
-        alt.Tooltip("q3:Q", title=f"Q3 ({unit})", format=",.2f"),
-        alt.Tooltip("p95:Q", title=f"P95 ({unit})", format=",.2f"),
+        alt.Tooltip("q3:Q", title=f"75th percentile ({unit})", format=",.2f"),
+        alt.Tooltip("p95:Q", title=f"95th percentile ({unit})", format=",.2f"),
     ]
     base = alt.Chart(part).encode(y=y_enc, tooltip=tips)
-    whisker = base.mark_rule(color=INK2, strokeWidth=1.6).encode(
-        x=alt.X("p05:Q", title=measure_label, scale=alt.Scale(domain=[0, x_max], nice=False),
-                axis=alt.Axis(tickCount=4)),
+    whisker = base.mark_rule(color=INK2, strokeWidth=1.8).encode(
+        x=alt.X("p05:Q", title=measure_label, scale=alt.Scale(domain=[0, x_max], nice=True),
+                axis=alt.Axis(tickCount=5)),
         x2="p95:Q",
     )
-    caps = [base.mark_tick(color=INK2, size=12, thickness=1.6).encode(x=f"{p}:Q") for p in ("p05", "p95")]
-    box = base.mark_bar(size=22, cornerRadius=3, opacity=0.9).encode(
+    caps = [base.mark_tick(color=INK2, size=18, thickness=1.8).encode(x=f"{p}:Q") for p in ("p05", "p95")]
+    box = base.mark_bar(size=30, cornerRadius=4, stroke=INK, strokeWidth=1.0, opacity=0.88).encode(
         x="q1:Q", x2="q3:Q",
         color=alt.Color("level:N", scale=alt.Scale(domain=LEVEL_ORDER, range=LEVEL_COLORS), legend=None),
     )
-    med = base.mark_tick(color=INK, size=24, thickness=2.6).encode(x="median:Q")
+    median = base.mark_tick(color=INK, size=32, thickness=3.0).encode(x="median:Q")
     mean_dot = base.mark_point(
-        shape="diamond", size=65, filled=True, color="#ffffff", stroke=INK, strokeWidth=1.4,
+        shape="diamond", size=70, filled=True, color="#ffffff", stroke=INK, strokeWidth=1.4,
     ).encode(x="mean:Q")
-    med_txt = base.mark_text(dy=-18, fontSize=11, fontWeight="bold", color=INK).encode(
+    median_label = base.mark_text(dy=-25, fontSize=12, fontWeight="bold", color=INK).encode(
         x="median:Q", text="median_txt:N",
     )
-    with col_ui:
-        st.markdown(f"**{measure_label.split(' (')[0]} by aggregation level**")
-        show(alt.layer(whisker, *caps, box, med, mean_dot, med_txt).properties(height=alt.Step(76)),
-             f"Tracked-ID medians vs pooled segment distribution for {measure_label.lower()}")
+    return alt.layer(whisker, *caps, box, median, mean_dot, median_label).properties(
+        height=alt.Step(115), title=f"Segment {measure_label.split(' (')[0].lower()} by aggregation level")
+
+
+for measure_label, unit in [("Duration (min)", "min"), ("Distance (m)", "m"), ("Speed (km/h)", "km/h")]:
+    st.subheader(measure_label)
+    part = dist_df[dist_df["measure"] == measure_label]
+    if part.empty:
+        st.info(f"No valid measurements for {measure_label}.")
+        continue
+    st.markdown(box_legend_html(show_mean=True), unsafe_allow_html=True)
+    show(level_box_plot(part, measure_label, unit),
+         f"Box plot of segment {measure_label.split(' (')[0].lower()} by aggregation level.")
+st.caption("Tracked IDs (medians): each tracked ID counts once, through its own median. All segments (pooled): "
+           "every segment counts equally. Box: 25th to 75th percentile. Whiskers: 5th to 95th percentile.")
 
 # --------------------------------------------------------------------------- #
 # Cohort distribution by study period
 # --------------------------------------------------------------------------- #
-def cohort_chart(col: str, xlabel: str, n_bins: int = 24) -> alt.LayerChart:
+def cohort_chart(col: str, xlabel: str, title: str, n_bins: int = 24) -> alt.LayerChart:
     vals = cov[col].dropna()
     hi = float(vals.quantile(0.99)) * 1.05 if not vals.empty else 1.0
     edges = np.linspace(0.0, hi or 1.0, n_bins + 1)
@@ -368,32 +380,41 @@ def cohort_chart(col: str, xlabel: str, n_bins: int = 24) -> alt.LayerChart:
     top = float(hist["pct"].max()) * 1.25
     med["ypos"] = [top * (0.97 - 0.09 * i) for i in range(len(med))]
     color = alt.Color("year:N", scale=YEAR_SCALE, legend=YEAR_LEGEND)
+    legend_sel = alt.selection_point(fields=["year"], bind="legend")
+    nearest = alt.selection_point(nearest=True, on="pointerover", empty=False)
     base = alt.Chart(hist).encode(
         x=alt.X("x:Q", title=xlabel, scale=alt.Scale(domain=[0, edges[-1]], nice=False)),
         y=alt.Y("pct:Q", title="Share of tracked IDs (%)", stack=None,
                 scale=alt.Scale(domain=[0, top], nice=False)),
-        color=color,
+        color=color)
+    # Unstacked areas, as in Objective 1, so each study year reads against the same axis.
+    areas = base.mark_area(interpolate="linear").encode(
+        opacity=alt.condition(legend_sel, alt.value(0.2), alt.value(0.03)))
+    lines = base.mark_line(strokeWidth=2.5, interpolate="linear").encode(
+        opacity=alt.condition(legend_sel, alt.value(1.0), alt.value(0.2)))
+    points = base.mark_circle(size=80).encode(
+        opacity=alt.condition(nearest, alt.value(1.0), alt.value(0.0)),
         tooltip=[alt.Tooltip("year:N", title="Study year"), alt.Tooltip("x:Q", title=xlabel, format=".2f"),
                  alt.Tooltip("pct:Q", title="Share of tracked IDs (%)", format=".1f"),
-                 alt.Tooltip("ids:Q", title="Number of tracked IDs (count)", format=",")])
-    line = base.mark_line(strokeWidth=2.5, interpolate="monotone")
+                 alt.Tooltip("ids:Q", title="Number of tracked IDs (count)", format=",")],
+    ).add_params(nearest)
     rules = alt.Chart(med).mark_rule(strokeDash=[5, 4], strokeWidth=2).encode(
         x="med:Q", color=alt.Color("year:N", scale=YEAR_SCALE, legend=None),
         tooltip=[alt.Tooltip("year:N", title="Study year"), alt.Tooltip("med:Q", title=xlabel, format=".2f")])
     labels = alt.Chart(med).mark_text(align="left", dx=5, fontSize=12, fontWeight="bold").encode(
         x="med:Q", y="ypos:Q", text="label:N",
         color=alt.Color("year:N", scale=YEAR_SCALE, legend=None))
-    return (line + rules + labels).properties(height=300)
+    return (areas + lines + points + rules + labels).properties(height=300, title=title).add_params(legend_sel)
 
 
 st.subheader("Cohort distribution by study period")
 st.caption("Each tracked ID counts once. Dashed lines: median of each study year. View cut at the 99th percentile.")
 left, right = st.columns(2, gap="large")
 with left:
-    st.markdown("**Share of tracked IDs by distance per recorded hour**")
-    show(cohort_chart("km_per_h", "Distance per recorded hour (km/h)"),
+    show(cohort_chart("km_per_h", "Distance per recorded hour (km/h)",
+                      "Share of tracked IDs by distance per recorded hour"),
          "Distribution of distance per recorded hour across tracked IDs, by study year")
 with right:
-    st.markdown("**Share of tracked IDs by 90th percentile speed**")
-    show(cohort_chart("p90_speed_kmh", "90th percentile speed (km/h)"),
+    show(cohort_chart("p90_speed_kmh", "90th percentile speed (km/h)",
+                      "Share of tracked IDs by 90th percentile speed"),
          "Distribution of each tracked ID's 90th percentile speed, by study year")
