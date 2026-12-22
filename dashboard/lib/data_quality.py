@@ -356,11 +356,11 @@ def questionnaire_data(years: tuple[str, ...] = tuple(YEARS)) -> dict:
     both = removals_scope.merge(tq["person"][["ID", "year", "unrecorded_h"]], on="ID", how="inner")
     both = both[both["year"].isin(years)].copy()
     both["group"] = np.where(both["Removals"] > 0, "Declared a removal", "Declared none")
-    declared = removals_scope.loc[removals_scope["Removals"] > 0, "declared_h"]
+    declared = both.loc[both["Removals"] > 0, "declared_h"]
     removal_facts = {
-        "participants": len(removals_scope), "with_removal": int((removals_scope["Removals"] > 0).sum()),
+        "participants": len(both), "with_removal": int((both["Removals"] > 0).sum()),
         "median_declared_h": float(declared.median()), "max_declared_h": float(declared.max()),
-        "counts": removals_scope["Removals"].value_counts().sort_index().to_dict(),
+        "counts": both["Removals"].value_counts().sort_index().to_dict(),
         "none_over_24h": int(((both["Removals"] == 0) & (both["unrecorded_h"] > 24)).sum()),
         "none_total": int((both["Removals"] == 0).sum()),
     }
