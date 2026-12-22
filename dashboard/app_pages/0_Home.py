@@ -618,10 +618,6 @@ matched_survey_ids = int(
 # About the dataset (top section)
 # --------------------------------------------------------------------------- #
 st.subheader("About the dataset")
-st.markdown(
-    "Researchers in **Kaev Seima district, Mondulkiri** gave GPS loggers to men aged **13 to 60** "
-    "for about **two weeks** to record daily movement through fields, plantations, and forests."
-)
 
 st.markdown(
     f"""
@@ -725,83 +721,6 @@ st.markdown(
 
 st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
 
-# --------------------------------------------------------------------------- #
-# Questionnaire and GPS track linkage (context for Objective 4)
-# --------------------------------------------------------------------------- #
-st.subheader("Questionnaire and GPS track linkage")
-
-link_rows_html = []
-tot_tracked = tot_asked = tot_both = tot_tr_only = tot_q_only = 0
-for yr, rnd_label, rnd_key in [("2018", "2018 (Rainy)", "Rainy"), ("2019", "2019 (Dry)", "Dry")]:
-    tr_ids = set(tracks.loc[tracks["year"] == yr, "ID"])
-    q_ids = set(visits.loc[visits["Round"] == rnd_key, "ID"])
-    both = len(tr_ids & q_ids)
-    tr_only = len(tr_ids - q_ids)
-    q_only = len(q_ids - tr_ids)
-    tot_tracked += len(tr_ids)
-    tot_asked += len(q_ids)
-    tot_both += both
-    tot_tr_only += tr_only
-    tot_q_only += q_only
-    link_rows_html.append(
-        "<tr>"
-        f"<td><strong>{rnd_label}</strong></td>"
-        f'<td class="num">{len(tr_ids):,}</td>'
-        f'<td class="num">{len(q_ids):,}</td>'
-        f'<td class="num">{both:,}</td>'
-        f'<td class="num">{tr_only:,}</td>'
-        f'<td class="num">{q_only:,}</td>'
-        "</tr>"
-    )
-link_rows_html.append(
-    "<tr>"
-    "<td><strong>Total</strong></td>"
-    f'<td class="num"><strong>{tot_tracked:,}</strong></td>'
-    f'<td class="num"><strong>{tot_asked:,}</strong></td>'
-    f'<td class="num"><strong>{tot_both:,}</strong></td>'
-    f'<td class="num"><strong>{tot_tr_only:,}</strong></td>'
-    f'<td class="num"><strong>{tot_q_only:,}</strong></td>'
-    "</tr>"
-)
-
-st.markdown(
-    f"""
-    <table class="home-table">
-      <thead>
-        <tr>
-          <th>Study round</th>
-          <th class="num">Has GPS tracks</th>
-          <th class="num">Has survey</th>
-          <th class="num">Has both</th>
-          <th class="num">GPS only</th>
-          <th class="num">Survey only</th>
-        </tr>
-      </thead>
-      <tbody>
-        {"".join(link_rows_html)}
-      </tbody>
-    </table>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown("<div style='height: 1.5rem;'></div>", unsafe_allow_html=True)
-
-# --------------------------------------------------------------------------- #
-# Objectives
-# --------------------------------------------------------------------------- #
-st.subheader("Objectives")
-st.markdown(
-    """
-- **Objective 1: Day and night mobility.** Compare how often, how long, how far, and how fast people moved during the day versus at night.
-- **Objective 2: Land-use map.** Show where movement happened and compare shares across fields, built-up areas, plantations, and forest.
-- **Objective 3: Participant profiles.** Compare individuals fairly by dividing distance by recorded time, so longer tracking does not inflate totals.
-- **Objective 4: Data quality.** Check GPS accuracy across environments, missing time gaps in tracks, and follow-up survey answers.
-"""
-)
-
-st.markdown("<div style='height: 1.25rem;'></div>", unsafe_allow_html=True)
-
 context_items = [
     (
         "Movement segment (one row)",
@@ -899,7 +818,7 @@ d2.markdown(
     unsafe_allow_html=True,
 )
 d3.markdown(
-    _kpi_box("Static accuracy fixes", f"{len(tests):,}"),
+    _kpi_box("Participant age range", "13 to 60"),
     unsafe_allow_html=True,
 )
 d4.markdown(
